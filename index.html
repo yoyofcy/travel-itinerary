@@ -1404,6 +1404,51 @@
   overflow-wrap: anywhere;
 }
   </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+#tab-itinerary.active{transform:none}
+#tray [hidden],#tray>[hidden]{display:none!important}
+#shade #tray .box-card-header{flex-wrap:wrap;gap:8px}
+#choices{display:flex;gap:12px}
+body,body *:not(.leaflet-control-zoom a){font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif!important}
+.guides{display:grid;grid-template-columns:repeat(4,1fr);margin-top:16px}
+.guides>* ,#shade button,.more,#views button,#stops button{background:none;border:0;color:inherit;text-align:center;font-weight:600;cursor:pointer;padding:5px;text-decoration:none;font-size:14px}
+.guides b{display:block;font-size:32px;margin-bottom:6px}
+#shade:not([hidden]){position:fixed;inset:0;background:#24180f66;z-index:90;display:grid;align-items:end}
+body:has(#shade:not([hidden])){overflow:hidden}
+#shade section{width:min(100%,620px);margin:auto auto 0;background:var(--background);border-radius:26px 26px 0 0;animation:rise .24s ease-out;padding:10px 16px max(24px,env(safe-area-inset-bottom))}
+@keyframes rise{from{transform:translateY(100%)}}
+#shade header{position:relative;display:flex;align-items:center;justify-content:space-between;font-size:19px;color:var(--primary);touch-action:none;padding:8px 0;background:none}
+#shade header:before{content:"";position:absolute;top:0;left:44%;width:12%;height:5px;border-radius:9px;background:#cbbdaf}
+#shade header button{font-size:24px;width:44px}
+#tray{max-height:72dvh;overflow:auto;overscroll-behavior:contain}
+#tray .add-item-form{flex-wrap:wrap}
+.hotel{display:flex;gap:12px;align-items:center;background:white;padding:12px;border-radius:16px;margin:8px 0 20px;overflow-wrap:anywhere;font-size:13px}
+.hotel img,.hotel>b{width:24%;aspect-ratio:1;object-fit:cover;border-radius:12px;font-size:36px}
+.hotel strong{display:block;font-size:16px;margin-bottom:6px}
+#tray .more,.more{border-radius:50%;background:#87613518;width:36px;height:36px;font-size:21px;flex:none;margin-left:6px}
+.spot-header>:first-child,.hotel div{margin-right:auto}
+.swipeRow{position:relative;margin-bottom:16px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.clip{overflow:hidden;border-radius:var(--rounded-lg)}
+.clip .spot-card{margin:0;overflow-wrap:anywhere}
+.removeStop{position:absolute;right:0;top:0;bottom:0;background:#cc3945;color:white;width:80px;border:0;border-radius:18px;font-weight:bold}
+.moving{z-index:6;box-shadow:0 12px 32px #36201042;border-radius:18px}
+.dropBefore{box-shadow:0 -4px var(--primary)}
+.dropAfter{box-shadow:0 4px var(--primary)}
+#views{position:fixed;right:12px;bottom:calc(88px + env(safe-area-inset-bottom));display:grid;padding:4px;background:#382f29;color:white;border-radius:32px;z-index:48}
+#views button{width:42px;height:42px;border-radius:50%;display:grid;place-items:center}
+#views [aria-pressed=true]{background:var(--primary)}
+#spotsTimelineList,#atlas{padding-bottom:180px}
+#tiles{height:51dvh;border-radius:18px;isolation:isolate}
+.pin,#stops b{background:#ac4224;color:white;border:2px solid white;border-radius:50%;text-align:center;line-height:26px;font-weight:bold}
+#atlas details{padding:14px;background:white;border-radius:20px;margin-top:8px}
+#stops{display:flex;overflow:auto;align-items:center;gap:10px;padding:12px 0;font-size:12px;color:var(--primary)}
+#stops button{min-width:114px;max-width:150px;background:#f6efe5;border-radius:14px;padding:10px;overflow-wrap:anywhere}
+#stops b{display:block;width:30px;margin:auto}
+#stops span{white-space:nowrap}
+#lookup{font-size:13px}
+</style>
 </head>
 <body>
 
@@ -1475,7 +1520,7 @@
       <div class="arch-card is-featured">
         <span class="card-label">總景點數</span>
         <span class="card-value" id="statSpotsCount">12 處</span>
-        <span class="card-desc">附電子憑證</span>
+<span class="card-desc">旅程總覽</span>
       </div>
       <div class="arch-card">
         <span class="card-label">分帳成員</span>
@@ -1484,7 +1529,10 @@
       </div>
     </div>
 
-    <!-- Requirement 7: Visit Japan Web (VJW) 5大欄位 點擊即複製卡片 -->
+<section class="box-card"><h2 class="card-title">旅遊指南</h2><div class="guides">
+<button onclick="guide(0)"><b>🛂</b>簽證</button><button onclick="guide(1)"><b>🛏️</b>住宿</button>
+<button onclick="guide(2)"><b>🧳</b>行李清單</button><a href="https://drive.google.com/drive/folders/1BI672kuIlLBv4xVytT9awBGpQaqAxhCc?usp=sharing" target="_blank" rel="noopener noreferrer"><b>📁</b>檔案夾</a>
+</div></section>
     <div class="box-card">
       <div class="box-card-header">
         <h2 class="card-title"><i data-lucide="copy-check"></i> Visit Japan Web (VJW) 入境填報卡</h2>
@@ -1720,7 +1768,8 @@
       <button class="btn-action-sm" onclick="addNewDay()"><i data-lucide="calendar-plus"></i> 加天數</button>
     </div>
 
-    <!-- Timeline Spots List -->
+<div id="views"><button aria-label="地圖" onclick="viewMode(true)"><i data-lucide="map"></i></button><button aria-label="清單" aria-pressed="true" onclick="viewMode(false)"><i data-lucide="list"></i></button></div>
+<section hidden id="atlas"><div id="tiles"></div><details open><summary>景點列表 · 直線距離</summary><div id="stops"></div><div id="lookup"></div></details></section>
     <div class="timeline-container" id="spotsTimelineList">
       <!-- Injected dynamically -->
     </div>
@@ -1962,43 +2011,11 @@
         <textarea id="spotMemoInput" class="form-textarea" rows="2" placeholder="注意事項、搭車月台、預約代碼..."></textarea>
       </div>
 
-      <!-- Requirement 1: 憑證截圖「上傳 / 更換」功能 -->
-      <div class="box-card" style="margin-bottom: 0; background: var(--surface-white); border: 1px solid #d18d72;">
-        <div class="box-card-header" style="border-bottom: none; margin-bottom: 4px;">
-          <label class="form-label" style="color: var(--primary); font-size: 0.82rem;">
-            📷 電子憑證、預約券與機票截圖
-          </label>
-          <span class="badge-terracotta" id="voucherStatusTag">尚未附加</span>
-        </div>
-
-        <p style="font-size:.8rem">照片會壓縮並與行程成員共享。請儲存景點並確認「已儲存至雲端」，另請保留原始票券。</p>
-        <div class="voucher-upload-panel">
-          <div class="voucher-preview-box" id="spotVoucherPreviewArea">
-            <div style="color: var(--on-surface-variant); font-size: 0.8rem; text-align: center; padding: 20px;">
-              <i data-lucide="image" style="width: 36px; height: 36px; stroke-width: 1.5; color: var(--outline);"></i>
-              <p style="margin: 4px 0 0 0;">可上傳機票截圖、JR Pass、Klook/KKday 預約二維碼</p>
-            </div>
-          </div>
-
-          <div style="display: flex; gap: var(--space-xs); width: 100%; justify-content: center;">
-            <!-- Hidden file input -->
-            <input type="file" id="spotVoucherFileInput" accept="image/*" style="display: none;" onchange="handleVoucherFileSelected(event)">
-            
-            <button type="button" class="btn-solid-primary" onclick="document.getElementById('spotVoucherFileInput').click()">
-              <i data-lucide="upload-cloud"></i> 上傳 / 更換憑證與機票截圖
-            </button>
-            
-            <button type="button" class="btn-outline" id="btnRemoveVoucher" style="color: var(--error); border-color: var(--error); display: none;" onclick="removeSpotVoucher()">
-              <i data-lucide="trash-2"></i> 移除截圖
-            </button>
-          </div>
-        </div>
-
-        <div class="form-group" style="margin-top: var(--space-xs);">
-          <label class="form-label">憑證備忘序號 / 預約代碼</label>
-          <input type="text" id="spotVoucherCodeInput" class="form-input" placeholder="例如: 預約代號 JR-98124 / 4車廂 12A">
-        </div>
-      </div>
+<label class="form-label">地圖座標（選填，緯度, 經度）<input class="form-input" id="coords" placeholder="25.0797, 121.2342"></label>
+<div id="stay" hidden><label class="form-label">飯店照片網址（HTTPS）<input class="form-input" id="photo" type="url"></label>
+<label class="form-label">入住時間<input class="form-input" id="arrival" type="time"></label>
+<label class="form-label">退房日期<input class="form-input" id="departure" type="date"></label>
+<label class="form-label">退房時間<input class="form-input" id="leave" type="time"></label></div>
 
     </div>
     <div class="modal-footer">
@@ -2260,7 +2277,7 @@
 </div>
 
 <api-shim></api-shim>
-
+<div id="shade" hidden><section role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><strong id="sheetTitle"></strong><button aria-label="關閉" onclick="hideGuide()">×</button></header><div id="tray"></div></section></div>
 <script>
 /**
  * 2027一月旅遊行程與記帳分帳系統 - Core Script
@@ -2521,7 +2538,7 @@ let expenses = [
 
 let activeDay = 1;
 let currentPackingFilter = "全部";
-let activeVoucherImageData = null; // Memory store for uploaded voucher preview
+
 let categoryChartInstance = null;
 
 // Firebase Config Default (Requirement 8)
@@ -2609,6 +2626,7 @@ function switchTab(tabId) {
     renderSettlementDashboard();
   }
 
+  if(tabId==='tab-itinerary' && mapMode) renderTimelineSpots();
   // Scroll window to top
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -2923,31 +2941,214 @@ function addNewDay() {
   showToast(`已新增 Day ${nextNum} 行程！`);
 }
 
-// ================= SPOT TIMELINE & REQUIREMENT 1 (VOUCHER UPLOAD / REPLACE) =================
+const el=id=>document.getElementById(id);
+const phone=()=>/iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent);
+const extraFields=['coords','photo','arrival','departure','leave'];
+function stayFields(){el('stay').hidden=el('spotCatSelect').value!=='住宿'}
+el('spotCatSelect').onchange=stayFields;
+const hotels=document.createElement('div'), choices=document.createElement('div');
+choices.id="choices";
+const panels=[document.querySelector('.vjw-card').closest('.box-card'),hotels,document.querySelector('.packing-section'),choices];
+el('tray').append(...panels);
+function guide(i){
+  panels.forEach((p,j)=>p.hidden=i!==j);
+  if(i===1) renderHotels();
+  el('sheetTitle').textContent=['簽證','飯店清單','行李清單','更多操作'][i];
+  el('shade').hidden=false;
+  el('tray').scrollTop=0;
+  el('shade').querySelector('button').focus();
+}
+function hideGuide(){el('shade').hidden=true}
+el('shade').onclick=e=>{if(e.target===el('shade'))hideGuide()};
+const grip=el('shade').querySelector('header');
+grip.onpointerdown=e=>{if(e.target.closest('button'))return;grip.setPointerCapture(e.pointerId);grip.onpointerup=end=>{if(end.clientY-e.clientY>45)hideGuide()}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('.modal-overlay.open'))hideGuide()});
+function makeButton(label,fn,cls='btn-action-sm'){
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.onclick=fn;return b;
+}
+function more(s,hotel=false){
+  const b=makeButton('⋯',()=>{
+    choices.replaceChildren(makeButton(hotel?'編輯飯店':'編輯行程',()=>{hideGuide();openSpotModal(s.id)}));
+    if(!hotel) choices.append(makeButton('刪除',()=>{hideGuide();deleteSpot(s.id)}));
+    guide(3);
+  },'more');
+  b.setAttribute('aria-label','更多操作');return b;
+}
+function ordered(day){
+  return spots.filter(s=>s.dayNumber===day).sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity)||(a.time||'99').localeCompare(b.time||'99'));
+}
+function renderHotels(){
+  hotels.replaceChildren();
+  for(const day of days){
+    const group=ordered(day.dayNumber).filter(s=>s.category==='住宿');
+    if(!group.length) continue;
+    hotels.append((day.date||'')+'（第 '+day.dayNumber+' 天）');
+    for(const s of group){
+      const row=document.createElement('div');row.className='hotel';
+      const placeholder=document.createElement('b');placeholder.textContent='🛏️';row.append(placeholder);
+      if(/^https:\/\//i.test(s.photo)){
+        const img=new Image();img.referrerPolicy='no-referrer';img.alt='飯店照片';
+        img.onerror=()=>img.replaceWith(placeholder);img.src=s.photo;placeholder.replaceWith(img);
+      }
+      const info=document.createElement('div'),title=document.createElement('strong');title.textContent=s.name;
+      info.append(title,'入住 '+(s.arrival||s.time||'待填'),document.createElement('br'),'退房 '+(s.departure||'')+' '+(s.leave||'待填'));
+      row.append(info,more(s,true));hotels.append(row);
+    }
+  }
+  if(!hotels.childNodes.length)hotels.textContent='將行程類別設為「住宿」，即可在這裡查看飯店。';
+}
+let exposed;
+function collapse(){
+  if(exposed){exposed.style.transform='';exposed.previousElementSibling.inert=true;exposed=null}
+}
+window.addEventListener('scroll',collapse,true);
+document.addEventListener('pointerdown',e=>{if(exposed&&!exposed.parentNode.contains(e.target))collapse()},true);
+function interactive(card,s,items,index){
+  const row=document.createElement('div'),clip=document.createElement('div');
+  row.className='swipeRow';clip.className='clip';
+  const remove=makeButton('刪除',()=>deleteSpot(s.id),'removeStop');remove.inert=true;
+  row.append(card.querySelector('.spot-dot'),clip);clip.append(remove,card);
+  card.querySelector('.spot-header').append(more(s));
+  card.oncontextmenu=e=>e.preventDefault();
+  function start(e){
+    if(e.target.closest('button,a,input')||e.touches?.length>1||e.button>0)return;
+    const touch=!!e.touches,point=event=>touch?event.touches[0]:event;
+    const {clientX:x,clientY:y}=point(e),base=exposed===card?-88:0;
+    const events=touch?['touchmove','touchend','touchcancel']:['mousemove','mouseup','blur'];
+    let mode='',dx=0,target=index;
+    const rows=[...row.parentNode.querySelectorAll('.swipeRow')];
+    const timer=setTimeout(()=>{if(!mode&&row.isConnected){collapse();mode='drag';row.classList.add('moving')}},500);
+    function move(ev){
+      if(!row.isConnected||ev.touches?.length>1)return finish(false);
+      const p=point(ev);dx=p.clientX-x;const dy=p.clientY-y;
+      if(!mode){
+        if(Math.hypot(dx,dy)<7)return;
+        clearTimeout(timer);
+        if(Math.abs(dy)>=Math.abs(dx)){collapse();return finish(false)}
+        mode='swipe';
+      }
+      if(ev.cancelable)ev.preventDefault();
+      if(mode==='swipe'){
+        card.style.transition='none';card.style.transform='translateX('+Math.max(-88,Math.min(0,base+dx))+'px)';
+      }else{
+        row.style.transform='translateY('+dy+'px) scale(1.02)';
+        target=index;
+        rows.forEach((r,i)=>{
+          r.classList.remove('dropBefore','dropAfter');
+          const rect=r.getBoundingClientRect(),mid=rect.top+rect.height/2;
+          if(i<index&&p.clientY<mid)target=Math.min(target,i);
+          if(i>index&&p.clientY>mid)target=Math.max(target,i);
+        });
+        if(target!==index)rows[target].classList.add(target<index?'dropBefore':'dropAfter');
+      }
+    }
+    const end=()=>finish(true),cancel=()=>finish(false);
+    function finish(ok){
+      clearTimeout(timer);
+      events.forEach((name,i)=>window.removeEventListener(name,[move,end,cancel][i]));
+      rows.forEach(r=>r.classList.remove('moving','dropBefore','dropAfter'));row.style.transform='';
+      if(mode==='swipe'){
+        card.style.transition='';collapse();card.style.transform='';
+        if(ok&&dx+base<-44){exposed=card;remove.inert=false;card.style.transform='translateX(-88px)'}
+      }
+      if(ok&&mode==='drag'&&row.isConnected&&index!==target){
+        const copy=items.slice();copy.splice(index,1);copy.splice(target,0,s);
+        copy.forEach((item,i)=>item.rank=i);renderTimelineSpots();persistState();
+      }
+    }
+    events.forEach((name,i)=>window.addEventListener(name,[move,end,cancel][i],{passive:false}));
+  }
+  card.addEventListener('touchstart',start,{passive:true});
+  card.onmousedown=e=>{if(!e.sourceCapabilities?.firesTouchEvents)start(e)};
+  return row;
+}
+let mapMode=false,atlasMap,revision=0;
+const located=new Map();
+function pair(raw){
+  const parts=String(raw||'').trim().split(/[,，]/);
+  if(parts.length!==2||parts.some(x=>!x.trim()))return null;
+  const [a,b]=parts.map(Number);
+  return Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null;
+}
+function viewMode(on){
+  mapMode=on;
+  el('atlas').hidden=!on;el('spotsTimelineList').hidden=on;
+  el('views').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(on===(i===0))));
+  renderTimelineSpots();
+}
+function queryOf(s){return (/^https?:/i.test(s.location)?s.name:s.location||s.name).trim()}
+function positionOf(s){
+  const match=String(s.location).match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/);
+  return pair(s.coords)||pair(s.location)||(match&&pair(match[1]+','+match[2]))||located.get(queryOf(s));
+}
+function drawMap(items){
+  const generation=++revision;
+  if(atlasMap){atlasMap.remove();atlasMap=null}
+  const strip=el('stops'),lookup=el('lookup');strip.replaceChildren();lookup.replaceChildren();
+  if(!window.L){el('tiles').textContent='地圖載入失敗，請檢查網路後重新整理。';return}
+  el('tiles').replaceChildren();
+  const map=atlasMap=L.map('tiles',{scrollWheelZoom:false});
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:19}).addTo(map);
+  const points=items.map(positionOf),valid=points.filter(Boolean);
+  if(valid.length) map.fitBounds(valid,{padding:[42,52],maxZoom:15});else map.setView([35.68,139.76],4);
+  items.forEach((s,i)=>{
+    const p=points[i],prev=points[i-1];
+    if(i){
+      const label=document.createElement('span');label.textContent='待定位';
+      if(p&&prev){
+        const m=map.distance(prev,p);label.textContent=m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
+        L.polyline([prev,p],{color:'#b43b22',weight:3}).addTo(map).bindTooltip(label.textContent,{permanent:true,direction:'center'});
+      }
+      strip.append(label);
+    }
+    let marker;
+    if(p){
+      const name=document.createElement('span');name.textContent=s.name;
+      marker=L.marker(p,{icon:L.divIcon({className:'pin',html:String(i+1),iconSize:[30,30]})}).addTo(map).bindTooltip(name,{permanent:true,direction:'top',offset:[0,-14]});
+    }
+    const b=makeButton(s.name+(p?'':' · 待補位置'),()=>p?map.setView(p,16):openSpotModal(s.id),'');
+    const n=document.createElement('b');n.textContent=i+1;b.prepend(n);strip.append(b);
+  });
+  if(!items.length)lookup.textContent='當天尚無行程';
+  else if(valid.length<items.length){
+    const find=makeButton('查找地點',async()=>{
+      find.disabled=true;
+      for(const s of items){
+        if(generation!==revision||!mapMode||!el('tab-itinerary').classList.contains('active'))return;
+        if(positionOf(s))continue;
+        find.textContent='定位中…';
+        try{
+          const res=await fetch('https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(queryOf(s)),{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+          const xy=(await res.json()).features[0]?.geometry.coordinates;
+          if(xy)located.set(queryOf(s),[xy[1],xy[0]]);
+        }catch{}
+        await new Promise(done=>setTimeout(done,1050));
+      }
+      if(generation===revision&&mapMode){drawMap(items);if(items.some(s=>!positionOf(s)))showToast('部分地點無法定位，請點選補上座標','⚠️')}
+    });
+    lookup.append(find,' 使用 Photon 搜尋當日缺少座標的地點關鍵字。結果僅供參考，可編輯行程填入正確座標。');
+  }
+}
+function rememberReturn(){
+  try{history.replaceState({...history.state,travelReturn:{day:activeDay,y:scrollY,code:tripInfo.tripCode}},'')}catch{}
+}
+function restoreReturn(){
+  const back=history.state?.travelReturn;
+  if(!back||back.code!==tripInfo.tripCode||!days.some(d=>d.dayNumber===back.day))return;
+  history.replaceState({...history.state,travelReturn:null},'');
+  switchTab('tab-itinerary');selectDay(back.day);
+  requestAnimationFrame(()=>window.scrollTo({top:back.y,behavior:'instant'}));
+}
+window.addEventListener('pageshow',restoreReturn);
+
 function renderTimelineSpots() {
   const list = document.getElementById('spotsTimelineList');
   if (!list) return;
   list.innerHTML = "";
 
-    const daySpots = spots
-    .filter(s => s.dayNumber === activeDay)
-    .sort((a, b) => {
-      const toMinutes = time => {
-        if (!time) return Infinity;
-
-        const [hours, minutes] = time.split(":").map(Number);
-
-        return Number.isFinite(hours) && Number.isFinite(minutes)
-          ? hours * 60 + minutes
-          : Infinity;
-      };
-
-      const timeA = toMinutes(a.time);
-      const timeB = toMinutes(b.time);
-
-      if (timeA === timeB) return 0;
-      return timeA < timeB ? -1 : 1;
-    });
+  const daySpots = ordered(activeDay);
+  if(mapMode) drawMap(daySpots);
+  if (!el('shade').hidden && !hotels.hidden) renderHotels();
 
   if (daySpots.length === 0) {
     list.innerHTML = `
@@ -2993,31 +3194,6 @@ function renderTimelineSpots() {
       card.appendChild(memo);
     }
 
-    // Voucher preview banner / button (Requirement 1)
-    const voucherBanner = document.createElement('div');
-    voucherBanner.className = 'voucher-banner-btn';
-    voucherBanner.onclick = function() { openSpotModal(s.id); };
-    
-    if (s.hasVoucher) {
-      voucherBanner.innerHTML = `
-        <div class="voucher-banner-text">
-          <i data-lucide="ticket-check" style="width: 16px; height: 16px; color: var(--primary);"></i>
-          <span>🎫 電子憑證/機票截圖：${escapeHtml(s.voucherCode || "已附加截圖")}</span>
-        </div>
-        <span class="badge-terracotta" style="font-size: 0.65rem;">點擊查看/更換</span>
-      `;
-    } else {
-      voucherBanner.style.border = "1px dashed var(--outline)";
-      voucherBanner.style.background = "var(--surface-white)";
-      voucherBanner.innerHTML = `
-        <div class="voucher-banner-text" style="color: var(--on-surface-variant);">
-          <i data-lucide="camera" style="width: 15px; height: 15px;"></i>
-          <span>尚未附加憑證（點擊上傳截圖）</span>
-        </div>
-        <span class="badge-sand" style="font-size: 0.65rem;">＋ 上傳憑證</span>
-      `;
-    }
-    card.appendChild(voucherBanner);
 
     // Actions row
     const actions = document.createElement('div');
@@ -3028,35 +3204,24 @@ function renderTimelineSpots() {
       <button class="btn-action-sm primary-link" type="button">
         <i data-lucide="navigation"></i> Google Maps 導航
       </button>
-      <button class="btn-action-sm" onclick="openSpotModal('${s.id}')">
-        <i data-lucide="edit"></i> 編輯與更換憑證
-      </button>
-      <button class="btn-action-sm" style="color: var(--error);" onclick="deleteSpot('${s.id}')">
-        <i data-lucide="trash-2"></i> 刪除
-      </button>
+
     `;
     actions.querySelector('.primary-link').onclick = () => {
       const url = mapsLink(targetLoc) ||
         'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(targetLoc);
-      window.open(url, '_blank', 'noopener,noreferrer');
+      if(phone()){rememberReturn(); location.assign(url)} else window.open(url, '_blank', 'noopener,noreferrer');
     };
     card.appendChild(actions);
-    list.appendChild(card);
+    list.appendChild(interactive(card,s,daySpots,index));
     if (daySpots[index + 1]) list.appendChild(transitRow(s, daySpots[index + 1]));
   });
 
   initLucideIcons();
 }
 
-let voucherRequest = 0;
-function resetVoucherInput() {
-  voucherRequest++;
-  document.getElementById('saveSpotButton').disabled = false;
-  document.getElementById('spotVoucherFileInput').value = '';
-}
 
 function openSpotModal(spotId) {
-  resetVoucherInput();
+
   // Populate day select dropdown
   const daySelect = document.getElementById('spotDaySelect');
   daySelect.innerHTML = "";
@@ -3069,35 +3234,20 @@ function openSpotModal(spotId) {
 
   const editIdEl = document.getElementById('editSpotId');
   const titleEl = document.getElementById('spotModalTitle');
-  const btnRemoveVoucher = document.getElementById('btnRemoveVoucher');
-  const voucherStatusTag = document.getElementById('voucherStatusTag');
-  activeVoucherImageData = null;
+  const original = spots.find(s=>s.id===spotId) || {};
 
   if (spotId) {
     const spot = spots.find(s => s.id === spotId);
     if (spot) {
       editIdEl.value = spot.id;
-      titleEl.textContent = "編輯景點與憑證截圖";
+      titleEl.textContent = original.category==="住宿"?"編輯飯店":"編輯行程";
       daySelect.value = spot.dayNumber;
       document.getElementById('spotTimeInput').value = spot.time || "10:00";
       document.getElementById('spotCatSelect').value = spot.category || "景點";
       document.getElementById('spotNameInput').value = spot.name || "";
       document.getElementById('spotLocationInput').value = spot.location || "";
       document.getElementById('spotMemoInput').value = spot.memo || "";
-      document.getElementById('spotVoucherCodeInput').value = spot.voucherCode || "";
 
-      // Preview existing voucher
-      if (spot.hasVoucher) {
-        voucherStatusTag.textContent = "已附加電子憑證";
-        voucherStatusTag.className = "badge-emerald";
-        btnRemoveVoucher.style.display = "inline-flex";
-        renderVoucherPreview(spot.voucherImage, spot.voucherCode);
-      } else {
-        voucherStatusTag.textContent = "尚未附加";
-        voucherStatusTag.className = "badge-sand";
-        btnRemoveVoucher.style.display = "none";
-        renderVoucherPreview(null);
-      }
     }
   } else {
     // New spot
@@ -3109,13 +3259,9 @@ function openSpotModal(spotId) {
     document.getElementById('spotNameInput').value = "";
     document.getElementById('spotLocationInput').value = "";
     document.getElementById('spotMemoInput').value = "";
-    document.getElementById('spotVoucherCodeInput').value = "";
-    voucherStatusTag.textContent = "尚未附加";
-    voucherStatusTag.className = "badge-sand";
-    btnRemoveVoucher.style.display = "none";
-    renderVoucherPreview(null);
-  }
 
+  }
+  for(const id of extraFields) el(id).value=original[id]||''; stayFields();
   openModal('spotModal');
   initLucideIcons();
 }
@@ -3124,108 +3270,6 @@ function closeSpotModal() {
   closeModal('spotModal');
 }
 
-// Requirement 1: Handle voucher file selected from mobile / PC album
-async function handleVoucherFileSelected(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  const request = ++voucherRequest;
-  const button = document.getElementById('saveSpotButton');
-  button.disabled = true;
-  const src = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = src;
-    await image.decode();
-    if (request !== voucherRequest) return;
-
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    let encoded;
-    for (const size of [1800, 1440, 1152, 960, 768]) {
-      const scale = Math.min(1, size / Math.max(image.naturalWidth, image.naturalHeight));
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      ctx.fillStyle = 'white';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      encoded = canvas.toDataURL('image/webp', 0.84);
-      if (encoded.length <= 120000) break;
-    }
-    if (encoded.length > 180000 || encoded === 'data:,') throw new Error();
-    activeVoucherImageData = encoded;
-
-    // Auto-fill voucher code placeholder if empty
-    const codeInput = document.getElementById('spotVoucherCodeInput');
-    if (!codeInput.value) {
-      codeInput.value = `截圖: ${file.name}`;
-    }
-
-    const tag = document.getElementById('voucherStatusTag');
-    tag.textContent = "已就緒 (截圖已載入)";
-    tag.className = "badge-emerald";
-    document.getElementById('btnRemoveVoucher').style.display = "inline-flex";
-
-    renderVoucherPreview(activeVoucherImageData, file.name);
-    showToast("照片已載入，請按「儲存行程景點」");
-  } catch {
-    if (request === voucherRequest) showToast("無法載入，請改用較小的 JPG 或 PNG 截圖", "⚠️");
-  } finally {
-    URL.revokeObjectURL(src);
-    if (request === voucherRequest) resetVoucherInput();
-  }
-}
-
-function removeSpotVoucher() {
-  resetVoucherInput();
-  activeVoucherImageData = "";
-  document.getElementById('spotVoucherFileInput').value = "";
-  document.getElementById('spotVoucherCodeInput').value = "";
-  document.getElementById('btnRemoveVoucher').style.display = "none";
-  const tag = document.getElementById('voucherStatusTag');
-  tag.textContent = "尚未附加";
-  tag.className = "badge-sand";
-  renderVoucherPreview(null);
-  showToast("已移除憑證截圖");
-}
-
-function renderVoucherPreview(imageSrc, caption) {
-  const previewBox = document.getElementById('spotVoucherPreviewArea');
-  if (!previewBox) return;
-
-  if (!imageSrc || imageSrc === "sample" || imageSrc === "sample-ticket") {
-    previewBox.innerHTML = `
-      <div style="color: var(--on-surface-variant); font-size: 0.8rem; text-align: center; padding: 20px;">
-        <i data-lucide="image" style="width: 36px; height: 36px; stroke-width: 1.5; color: var(--outline);"></i>
-        <p style="margin: 4px 0 0 0;">支援手機相簿截圖、QR Code、機票訂單</p>
-      </div>
-    `;
-    initLucideIcons();
-    return;
-  }
-
-  if (imageSrc.startsWith('data:image') || imageSrc.startsWith('blob:') || imageSrc.startsWith('http')) {
-    previewBox.innerHTML = `
-      <div style="width: 100%; display: flex; flex-direction: column; align-items: center; padding: 8px;">
-        <img src="${escapeHtml(imageSrc)}" alt="憑證截圖預覽" style="max-width:100%; max-height: 220px; border-radius: var(--rounded); box-shadow: var(--soft-shadow);">
-        <span style="font-size: 0.72rem; color: var(--on-surface-variant); margin-top: 4px;">${escapeHtml(caption || "已上傳憑證截圖")}</span>
-      </div>
-    `;
-  } else {
-    // Clean SVG ticket mockup for pre-populated sample tickets
-    previewBox.innerHTML = `
-      <div class="voucher-ticket-mockup">
-        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed var(--secondary); padding-bottom: 6px; margin-bottom: 6px;">
-          <strong style="color: var(--primary); font-size: 0.88rem;">🎫 預約憑證與機票截圖</strong>
-          <span class="badge-terracotta" style="font-size: 0.65rem;">VALID TICKET</span>
-        </div>
-        <div style="font-size: 0.78rem; line-height: 1.5;">
-          <strong>預約編號/座席：</strong>${escapeHtml(caption || "JR-PASS: TYO-991204")}<br>
-          <strong>狀態：</strong>預約已確認 · 現場出示本畫面或二維碼即可登車/入場
-        </div>
-      </div>
-    `;
-  }
-}
 
 function saveSpotItem() {
   const name = document.getElementById('spotNameInput').value.trim();
@@ -3240,18 +3284,18 @@ function saveSpotItem() {
   const cat = document.getElementById('spotCatSelect').value;
   const location = document.getElementById('spotLocationInput').value.trim();
   const memo = document.getElementById('spotMemoInput').value.trim();
-  const voucherCode = document.getElementById('spotVoucherCodeInput').value.trim();
+  if(el('coords').value.trim()&&!pair(el('coords').value)) return showToast('請確認緯度與經度','⚠️');
 
   const existing = spots.find(s => s.id === editId);
   if (editId && !existing) return showToast("景點已被移除", "⚠️");
-  const oldImage = existing?.hasVoucher ? existing.voucherImage : "";
-  const voucherImage = activeVoucherImageData ?? (oldImage?.startsWith("sample") ? "" : oldImage || "");
+
   const updated = {
     ...existing, id: editId || "spot-" + Date.now(), dayNumber: dayNum,
-    time, category: cat, name, location, memo, voucherCode, voucherImage,
-    hasVoucher: Boolean(voucherImage || voucherCode)
+    time, category:cat,name,location,memo,...Object.fromEntries(extraFields.map(id=>[id,el(id).value.trim()]))
   };
+  if(existing && existing.dayNumber!==dayNum) delete updated.rank;
   const next = existing ? spots.map(s => s === existing ? updated : s) : [...spots, updated];
+
   try {
     window.tripCloud.checkCapacity(next);
   } catch (error) {
@@ -3951,7 +3995,8 @@ function transitRow(from, to) {
   row.innerHTML = `
     <details>
       <summary style="cursor:pointer;color:var(--primary);padding:8px 0">
-        ${leg ? '交通 · ' + escapeHtml(leg.note || '編輯路線') : '＋ 新增交通'}
+        ${leg ? '交通 · ' + escapeHtml(leg.note || '編輯路線') : from.transit ? '交通待確認' : '＋ 新增交通'}
+
       </summary>
       <form style="display:grid;gap:10px;padding:8px 0">
         <strong>${escapeHtml(from.name)} → ${escapeHtml(to.name)}</strong>
@@ -3967,7 +4012,7 @@ function transitRow(from, to) {
       </form>
     </details>
     ${link ? '<a class="btn-action-sm primary-link" target="_blank" rel="noopener noreferrer">開啟 Google Maps 路線 ↗</a>' : ''}`;
-  if (link) row.querySelector('a').href = link;
+  if(link){const anchor=row.querySelector('a');anchor.href=link;if(phone()){anchor.target='_self';anchor.onclick=rememberReturn;}}
   const form = row.querySelector('form');
   const {note, route} = form.elements;
   note.value = leg?.note || '';
@@ -4466,7 +4511,7 @@ window.tripCloud = (() => {
 
     if (bytes > 800000) {
       throw new Error(
-        "行程容量不足，請縮小照片或移除部分憑證後再試。"
+        "行程容量不足，請精簡資料後再試。"
       );
     }
 
@@ -4510,6 +4555,7 @@ window.tripCloud = (() => {
 
     $("inputTripCode").value = code;
     renderAppAll();
+    restoreReturn();
   }
 
   function acceptSnapshot(snapshot) {
@@ -4674,7 +4720,7 @@ window.tripCloud = (() => {
       }
       
       badge("雲端已連線：" + code);
-      message("已讀取雲端資料。修改後將自動儲存；憑證照片會與旅伴共享。");
+      message("已讀取雲端資料。修改後將自動儲存。");
 
       unsubscribers.push(
         ref.onSnapshot(snapshot => {
@@ -4719,7 +4765,7 @@ window.tripCloud = (() => {
 
       if (!confirm(
         "將用目前畫面的行程、帳目與清單建立新行程。\n" +
-        "憑證照片將與行程成員共享。\n\n確定建立 " + code + "？"
+        "行程資料將與成員共享。\n\n確定建立 " + code + "？"
       )) return;
 
       const payload = cloudPayload(code);
