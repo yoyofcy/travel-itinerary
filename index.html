@@ -1971,6 +1971,7 @@
           <span class="badge-terracotta" id="voucherStatusTag">尚未附加</span>
         </div>
 
+        <p style="font-size:.8rem">照片會壓縮並與行程成員共享。請儲存景點並確認「已儲存至雲端」，另請保留原始票券。</p>
         <div class="voucher-upload-panel">
           <div class="voucher-preview-box" id="spotVoucherPreviewArea">
             <div style="color: var(--on-surface-variant); font-size: 0.8rem; text-align: center; padding: 20px;">
@@ -2002,7 +2003,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn-outline" onclick="closeSpotModal()">取消</button>
-      <button class="btn-solid-primary" onclick="saveSpotItem()"><i data-lucide="check"></i> 儲存行程景點</button>
+      <button class="btn-solid-primary" id="saveSpotButton" onclick="saveSpotItem()"><i data-lucide="check"></i> 儲存行程景點</button>
     </div>
   </div>
 </div>
@@ -2961,7 +2962,7 @@ function renderTimelineSpots() {
     return;
   }
 
-  daySpots.forEach(s => {
+  daySpots.forEach((s, index) => {
     const card = document.createElement('div');
     card.className = 'spot-card';
 
@@ -3024,8 +3025,8 @@ function renderTimelineSpots() {
 
     const targetLoc = s.location || s.name;
     actions.innerHTML = `
-      <button class="btn-action-sm primary-link" onclick="copyMapLocation('${escapeHtml(targetLoc)}')">
-        <i data-lucide="navigation"></i> 📍 複製導航地點
+      <button class="btn-action-sm primary-link" type="button">
+        <i data-lucide="navigation"></i> Google Maps 導航
       </button>
       <button class="btn-action-sm" onclick="openSpotModal('${s.id}')">
         <i data-lucide="edit"></i> 編輯與更換憑證
@@ -3034,15 +3035,28 @@ function renderTimelineSpots() {
         <i data-lucide="trash-2"></i> 刪除
       </button>
     `;
+    actions.querySelector('.primary-link').onclick = () => {
+      const url = mapsLink(targetLoc) ||
+        'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(targetLoc);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    };
     card.appendChild(actions);
-
     list.appendChild(card);
+    if (daySpots[index + 1]) list.appendChild(transitRow(s, daySpots[index + 1]));
   });
 
   initLucideIcons();
 }
 
+let voucherRequest = 0;
+function resetVoucherInput() {
+  voucherRequest++;
+  document.getElementById('saveSpotButton').disabled = false;
+  document.getElementById('spotVoucherFileInput').value = '';
+}
+
 function openSpotModal(spotId) {
+  resetVoucherInput();
   // Populate day select dropdown
   const daySelect = document.getElementById('spotDaySelect');
   daySelect.innerHTML = "";
@@ -3077,7 +3091,7 @@ function openSpotModal(spotId) {
         voucherStatusTag.textContent = "已附加電子憑證";
         voucherStatusTag.className = "badge-emerald";
         btnRemoveVoucher.style.display = "inline-flex";
-        renderVoucherPreview(spot.voucherImage || "sample", spot.voucherCode);
+        renderVoucherPreview(spot.voucherImage, spot.voucherCode);
       } else {
         voucherStatusTag.textContent = "尚未附加";
         voucherStatusTag.className = "badge-sand";
@@ -3111,14 +3125,35 @@ function closeSpotModal() {
 }
 
 // Requirement 1: Handle voucher file selected from mobile / PC album
-function handleVoucherFileSelected(event) {
-  const file = event.target.files && event.target.files[0];
+async function handleVoucherFileSelected(event) {
+  const file = event.target.files[0];
   if (!file) return;
+  const request = ++voucherRequest;
+  const button = document.getElementById('saveSpotButton');
+  button.disabled = true;
+  const src = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    if (request !== voucherRequest) return;
 
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    activeVoucherImageData = e.target.result;
-    
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    let encoded;
+    for (const size of [1800, 1440, 1152, 960, 768]) {
+      const scale = Math.min(1, size / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      encoded = canvas.toDataURL('image/webp', 0.84);
+      if (encoded.length <= 120000) break;
+    }
+    if (encoded.length > 180000 || encoded === 'data:,') throw new Error();
+    activeVoucherImageData = encoded;
+
     // Auto-fill voucher code placeholder if empty
     const codeInput = document.getElementById('spotVoucherCodeInput');
     if (!codeInput.value) {
@@ -3131,12 +3166,17 @@ function handleVoucherFileSelected(event) {
     document.getElementById('btnRemoveVoucher').style.display = "inline-flex";
 
     renderVoucherPreview(activeVoucherImageData, file.name);
-    showToast("📷 憑證截圖已成功載入預覽！");
-  };
-  reader.readAsDataURL(file);
+    showToast("照片已載入，請按「儲存行程景點」");
+  } catch {
+    if (request === voucherRequest) showToast("無法載入，請改用較小的 JPG 或 PNG 截圖", "⚠️");
+  } finally {
+    URL.revokeObjectURL(src);
+    if (request === voucherRequest) resetVoucherInput();
+  }
 }
 
 function removeSpotVoucher() {
+  resetVoucherInput();
   activeVoucherImageData = "";
   document.getElementById('spotVoucherFileInput').value = "";
   document.getElementById('spotVoucherCodeInput').value = "";
@@ -3152,7 +3192,7 @@ function renderVoucherPreview(imageSrc, caption) {
   const previewBox = document.getElementById('spotVoucherPreviewArea');
   if (!previewBox) return;
 
-  if (!imageSrc) {
+  if (!imageSrc || imageSrc === "sample" || imageSrc === "sample-ticket") {
     previewBox.innerHTML = `
       <div style="color: var(--on-surface-variant); font-size: 0.8rem; text-align: center; padding: 20px;">
         <i data-lucide="image" style="width: 36px; height: 36px; stroke-width: 1.5; color: var(--outline);"></i>
@@ -3166,7 +3206,7 @@ function renderVoucherPreview(imageSrc, caption) {
   if (imageSrc.startsWith('data:image') || imageSrc.startsWith('blob:') || imageSrc.startsWith('http')) {
     previewBox.innerHTML = `
       <div style="width: 100%; display: flex; flex-direction: column; align-items: center; padding: 8px;">
-        <img src="${imageSrc}" alt="憑證截圖預覽" style="max-height: 220px; border-radius: var(--rounded); box-shadow: var(--soft-shadow);">
+        <img src="${escapeHtml(imageSrc)}" alt="憑證截圖預覽" style="max-width:100%; max-height: 220px; border-radius: var(--rounded); box-shadow: var(--soft-shadow);">
         <span style="font-size: 0.72rem; color: var(--on-surface-variant); margin-top: 4px;">${escapeHtml(caption || "已上傳憑證截圖")}</span>
       </div>
     `;
@@ -3202,54 +3242,23 @@ function saveSpotItem() {
   const memo = document.getElementById('spotMemoInput').value.trim();
   const voucherCode = document.getElementById('spotVoucherCodeInput').value.trim();
 
-  let hasVoucher = false;
-  let voucherImg = "";
-
-  if (activeVoucherImageData) {
-    hasVoucher = true;
-    voucherImg = activeVoucherImageData;
-  } else if (editId) {
-    const existing = spots.find(s => s.id === editId);
-    if (existing && existing.hasVoucher && activeVoucherImageData !== "") {
-      hasVoucher = true;
-      voucherImg = existing.voucherImage;
-    }
-  } else if (voucherCode) {
-    hasVoucher = true;
-    voucherImg = "sample-ticket";
+  const existing = spots.find(s => s.id === editId);
+  if (editId && !existing) return showToast("景點已被移除", "⚠️");
+  const oldImage = existing?.hasVoucher ? existing.voucherImage : "";
+  const voucherImage = activeVoucherImageData ?? (oldImage?.startsWith("sample") ? "" : oldImage || "");
+  const updated = {
+    ...existing, id: editId || "spot-" + Date.now(), dayNumber: dayNum,
+    time, category: cat, name, location, memo, voucherCode, voucherImage,
+    hasVoucher: Boolean(voucherImage || voucherCode)
+  };
+  const next = existing ? spots.map(s => s === existing ? updated : s) : [...spots, updated];
+  try {
+    window.tripCloud.checkCapacity(next);
+  } catch (error) {
+    return showToast(error.message, "⚠️");
   }
-
-  if (editId) {
-    const spot = spots.find(s => s.id === editId);
-    if (spot) {
-      spot.dayNumber = dayNum;
-      spot.time = time;
-      spot.category = cat;
-      spot.name = name;
-      spot.location = location;
-      spot.memo = memo;
-      spot.hasVoucher = hasVoucher;
-      spot.voucherCode = voucherCode;
-      if (voucherImg) spot.voucherImage = voucherImg;
-    }
-    showToast("景點行程已儲存！");
-  } else {
-    const newSpot = {
-      id: "spot-" + Date.now(),
-      dayNumber: dayNum,
-      time: time,
-      category: cat,
-      name: name,
-      location: location,
-      memo: memo,
-      hasVoucher: hasVoucher,
-      voucherCode: voucherCode,
-      voucherImage: voucherImg || "sample"
-    };
-    spots.push(newSpot);
-    showToast("已成功新增景點！");
-  }
-
+  spots = next;
+  showToast("已更新畫面，請確認雲端儲存狀態");
   activeDay = dayNum;
   closeSpotModal();
   renderAppAll();
@@ -3259,6 +3268,9 @@ function saveSpotItem() {
 function deleteSpot(spotId) {
   if (confirm("確定要刪除此景點行程嗎？")) {
     spots = spots.filter(s => s.id !== spotId);
+    for (const spot of spots) {
+      if (spot.transit?.toId === spotId) delete spot.transit;
+    }
     renderTimelineSpots();
     renderHeaderAndMetrics();
     persistState();
@@ -3917,18 +3929,75 @@ function renderCategoryChart(catSums) {
   });
 }
 
-function copyMapLocation(loc) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(loc).then(function() {
-      showToast(`已複製【${loc}】，可貼至 Google Maps 導航！`);
-    }).catch(function() {
-      fallbackCopyText(loc);
-      showToast(`已複製【${loc}】，可貼至 Google Maps 導航！`);
-    });
-  } else {
-    fallbackCopyText(loc);
-    showToast(`已複製【${loc}】，可貼至 Google Maps 導航！`);
+function mapsLink(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return '';
+    const host = url.hostname;
+    if (host === 'maps.app.goo.gl' || host === 'maps.google.com' ||
+        host === 'maps.google.com.tw' ||
+        (host === 'goo.gl' && url.pathname.startsWith('/maps/')) ||
+        (/^(www\.)?google\.(com|com\.tw|co\.jp|co\.uk|com\.hk)$/.test(host) &&
+         /^\/maps(\/|$)/.test(url.pathname))) return url.href;
+  } catch {}
+  return '';
+}
+
+function transitRow(from, to) {
+  const row = document.createElement('div');
+  row.style.cssText = 'margin:0 0 16px;padding-left:12px;border-left:2px dashed var(--primary);overflow-wrap:anywhere';
+  const leg = from.transit?.toId === to.id ? from.transit : null;
+  const link = mapsLink(leg?.url);
+  row.innerHTML = `
+    <details>
+      <summary style="cursor:pointer;color:var(--primary);padding:8px 0">
+        ${leg ? '交通 · ' + escapeHtml(leg.note || '編輯路線') : '＋ 新增交通'}
+      </summary>
+      <form style="display:grid;gap:10px;padding:8px 0">
+        <strong>${escapeHtml(from.name)} → ${escapeHtml(to.name)}</strong>
+        <label>車號、時間或交通方式
+          <input name="note" class="form-input" placeholder="09:20 搭乘 307 公車，約 25 分鐘">
+        </label>
+        <label>Google Maps 路線連結
+          <input name="route" class="form-input" placeholder="https://maps.app.goo.gl/…">
+        </label>
+        <div><button class="btn-solid-primary">儲存交通</button>
+          ${leg ? '<button type="button" class="btn-action-sm">移除交通</button>' : ''}
+        </div>
+      </form>
+    </details>
+    ${link ? '<a class="btn-action-sm primary-link" target="_blank" rel="noopener noreferrer">開啟 Google Maps 路線 ↗</a>' : ''}`;
+  if (link) row.querySelector('a').href = link;
+  const form = row.querySelector('form');
+  const {note, route} = form.elements;
+  note.value = leg?.note || '';
+  route.value = link;
+  route.oninput = note.oninput = () => route.setCustomValidity('');
+  function update(value) {
+    const updated = {...from};
+    if (value) updated.transit = value;
+    else delete updated.transit;
+    const next = spots.map(s => s === from ? updated : s);
+    try {
+      window.tripCloud.checkCapacity(next);
+    } catch (error) {
+      return showToast(error.message, "⚠️");
+    }
+    spots = next;
+    renderTimelineSpots();
+    persistState();
   }
+  if (leg) form.querySelector('[type=button]').onclick = () => update(null);
+  form.onsubmit = event => {
+    event.preventDefault();
+    const url = mapsLink(route.value.trim());
+    if (!url && (route.value.trim() || !note.value.trim())) {
+      route.setCustomValidity('請輸入交通資訊，或貼上有效的 Google Maps HTTPS 連結');
+      return route.reportValidity();
+    }
+    update({toId: to.id, note: note.value.trim(), url});
+  };
+  return row;
 }
 
 function copySettlementSummary() {
@@ -4376,43 +4445,28 @@ window.tripCloud = (() => {
     badge("尚未連線資料庫");
   }
 
-  function rawPayload() {
+  function rawPayload(nextSpots = spots) {
     return JSON.parse(JSON.stringify({
       tripInfo,
       members,
       vjwData,
       days,
-      spots,
+      spots: nextSpots,
       packingItems,
       expenses
     }));
   }
 
-  function cloudPayload(code) {
-    const data = rawPayload();
+  function cloudPayload(code, nextSpots = spots) {
+    const data = rawPayload(nextSpots);
     data.tripInfo.tripCode = code;
-
-    // 本版只同步文字；不把圖片 Base64 塞進 Firestore。
-    data.spots = data.spots.map(spot => {
-      if (
-        typeof spot.voucherImage === "string" &&
-        (
-          spot.voucherImage.startsWith("data:") ||
-          spot.voucherImage.startsWith("blob:")
-        )
-      ) {
-        spot.voucherImage = "";
-        spot.hasVoucher = Boolean(spot.voucherCode);
-      }
-      return spot;
-    });
 
     // 單文件版本保留容量餘裕。
     const bytes = new TextEncoder().encode(JSON.stringify(data)).length;
 
     if (bytes > 800000) {
       throw new Error(
-        "此行程資料過大，暫停同步。請先匯出備份；需要改為分文件儲存。"
+        "行程容量不足，請縮小照片或移除部分憑證後再試。"
       );
     }
 
@@ -4620,7 +4674,7 @@ window.tripCloud = (() => {
       }
       
       badge("雲端已連線：" + code);
-      message("已讀取雲端資料。修改後將自動儲存；圖片不在同步範圍內。");
+      message("已讀取雲端資料。修改後將自動儲存；憑證照片會與旅伴共享。");
 
       unsubscribers.push(
         ref.onSnapshot(snapshot => {
@@ -4665,7 +4719,7 @@ window.tripCloud = (() => {
 
       if (!confirm(
         "將用目前畫面的行程、帳目與清單建立新行程。\n" +
-        "圖片不會上傳；請先匯出完整備份。\n\n確定建立 " + code + "？"
+        "憑證照片將與行程成員共享。\n\n確定建立 " + code + "？"
       )) return;
 
       const payload = cloudPayload(code);
@@ -4943,6 +4997,7 @@ window.tripCloud = (() => {
     connect,
     createTrip,
     requestJoin,
+    checkCapacity: next => cloudPayload(currentCode || "x".repeat(60), next),
     save,
     downloadDraft
   };
