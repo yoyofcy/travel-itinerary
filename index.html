@@ -1534,6 +1534,22 @@ body,.app-viewport{background:radial-gradient(white 1.2px,transparent 1.5px) 0 0
 #spotsTimelineList .spot-actions-row{position:absolute;right:16px;top:66px;padding:0;margin:0;border:none}
 #spotsTimelineList .spot-actions-row .primary-link{width:42px;height:42px;display:grid;place-items:center;background:#f2e9ff;color:#853bcc;border:0;border-radius:50%;padding:0}
 #spotsTimelineList .primary-link svg{width:23px;height:23px}
+</style><style>
+.header-row>div:first-child{min-width:0;overflow-wrap:anywhere}
+.header-actions{flex:none;gap:8px}
+#networkStatus{font-size:13px;font-weight:600;white-space:nowrap;color:#422859}
+#syncInfo{white-space:pre-line;font-size:14px;font-weight:600;color:#503768;line-height:1.7}
+#offlineReady{display:block;font-size:12px;color:#65547c;margin:4px 0 12px}
+@media(max-width:540px){
+.header-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.header-row>div:first-child{display:contents}
+.trip-badge-row{grid-column:1/-1;grid-row:1;font-size:11px}
+.brand-title{font-size:18px;overflow-wrap:anywhere}
+#btnSyncInfo svg{width:16px;height:16px}#btnSyncInfo{white-space:nowrap;padding:0 6px;width:66px;font-size:13px;height:36px}
+#networkStatus{font-size:12px}
+}
+.readOnlyTrip :is(#fabExpense,#fabSpot,.removeStop,.add-item-form,.tripLine button,.more){display:none!important}
+.readOnlyTrip .checklist-item-left{cursor:default}
 </style></head>
 <body>
 
@@ -1550,7 +1566,7 @@ body,.app-viewport{background:radial-gradient(white 1.2px,transparent 1.5px) 0 0
         </div>
         <h1 class="brand-title" id="tripDestinationTitle" ></h1>
       </div>
-      <div class="header-actions">
+      <div class="header-actions"><span id="networkStatus" role="status"></span>
         <button class="btn-icon-soft" id="btnSyncInfo" title="設定" onclick="openSyncModal()">
           <i data-lucide="cloud"></i>
         </button>
@@ -3076,6 +3092,7 @@ function interactive(card,s,items,index){
   card.querySelector('.spot-header').append(more(s));
   card.oncontextmenu=e=>e.preventDefault();
   function start(e){
+    if(window.tripReadOnly?.())return;
     if(e.target.closest('button,a,input')||e.touches?.length>1||e.button>0)return;
     const touch=!!e.touches,point=event=>touch?event.touches[0]:event;
     const {clientX:x,clientY:y}=point(e),base=exposed===card?-88:0;
@@ -3116,7 +3133,7 @@ function interactive(card,s,items,index){
         card.style.transition='';collapse();card.style.transform='';
         if(ok&&dx+base<-44){exposed=card;remove.inert=false;card.style.transform='translateX(-88px)'}
       }
-      if(ok&&mode==='drag'&&row.isConnected&&index!==target){
+      if(!window.tripReadOnly?.()&&ok&&mode==='drag'&&row.isConnected&&index!==target){
         const copy=items.slice();copy.splice(index,1);copy.splice(target,0,s);
         copy.forEach((item,i)=>item.rank=i);renderTimelineSpots();persistState();
       }
@@ -3272,6 +3289,7 @@ function renderTimelineSpots() {
 
 
 function openSpotModal(spotId) {
+  if(window.tripReadOnly?.())return;
 
   // Populate day select dropdown
   const daySelect = document.getElementById('spotDaySelect');
@@ -4338,7 +4356,9 @@ function escapeHtml(str) {
 <script>
 const settings=document.querySelector('.firebase-vertical-panel');
 panels.push(settings);el('tray').append(settings);
-settings.prepend(el('cloudStatusBadge'),el('btnShareTrip'));
+const offlineReady=document.createElement('small');
+offlineReady.id='offlineReady';offlineReady.textContent='離線介面尚未就緒';
+settings.prepend(offlineReady,el('cloudStatusBadge'),el('btnShareTrip'));
 el('btnShareTrip').append('匯出行程與備份');
 el('btnSyncInfo').innerHTML='<i data-lucide="settings"></i>設定';
 el('btnSyncInfo').onclick=()=>{guide(4);el('sheetTitle').textContent='設定'};
@@ -4505,6 +4525,85 @@ window.tripCloud = (() => {
 
   const $ = id => document.getElementById(id);
 
+  // One confirmed snapshot per account. Never submit offline edits.
+  const cacheKey=uid=>'travel-confirmed-v1:'+uid;
+  let locked=!navigator.onLine, resumeCode='', lastSync=0, cacheIssue=false;
+  const status=$('networkStatus'),syncInfo=document.createElement('div');
+  syncInfo.id='syncInfo';
+  settings.prepend(syncInfo);
+  function paintNetwork(){
+    status.textContent=locked?'🟠 離線中':'🟢 連線中';
+    document.body.classList.toggle('readOnlyTrip',locked);
+    const stamp=lastSync?new Date(lastSync).toLocaleString('zh-TW',{
+      year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',
+      hourCycle:'h23',timeZoneName:'short'
+    }):'尚未同步';
+    syncInfo.textContent='最後成功同步　'+stamp+(locked?'\n離線中，僅供瀏覽':'')+
+      (cacheIssue?'\n無法保存離線資料，請檢查瀏覽器儲存空間。':'');
+  }
+  function rememberConfirmed(payload){
+    const uid=travelAuth?.currentUser?.uid;
+    if(!uid||!currentCode)return;
+    lastSync=Date.now();
+    resumeCode=currentCode;
+    try{
+      localStorage.setItem(cacheKey(uid),JSON.stringify({code:currentCode,payload,time:lastSync,revision}));
+      cacheIssue=false;
+    }catch{cacheIssue=true}
+    locked=!navigator.onLine;
+    paintNetwork();
+  }
+  function restoreConfirmed(uid,code){
+    try{
+      const copy=JSON.parse(localStorage.getItem(cacheKey(uid)));
+      if(!copy||copy.code!==code||!copy.payload||!copy.time)return false;
+      applyPayload(copy.payload,code);
+      lastSync=copy.time;
+      return true;
+    }catch{return false}
+  }
+  function offline(){
+    locked=true;
+    resumeCode=currentCode||resumeCode;
+    document.querySelectorAll('.modal-overlay.open').forEach(m=>m.classList.remove('open'));
+    if(!choices.hidden)hideGuide();
+    collapse();
+    if(!saving&&!pendingPayload&&resumeCode&&travelAuth?.currentUser)
+      restoreConfirmed(travelAuth.currentUser.uid,resumeCode);
+    paintNetwork();
+    message(lastSync?'目前僅可瀏覽最後同步的行程。':'尚無離線資料，目前顯示範例。');
+    badge('離線中');
+  }
+  async function reconnect(){
+    if(!navigator.onLine)return;
+    if(!travelAuth?.currentUser||!resumeCode){
+      locked=false;paintNetwork();return;
+    }
+    if(saving||pendingPayload){setTimeout(reconnect,1000);return}
+    $('inputTripCode').value=resumeCode;
+    await connect(true);
+  }
+  window.addEventListener('offline',offline);
+  window.addEventListener('online',reconnect);
+  window.addEventListener('pageshow',e=>{if(e.persisted&&locked&&navigator.onLine)reconnect()});
+  const canBrowse='#expenseFilterCat,.nav-tab-item,.day-tab-btn,.cat-filter-btn,.guides button,#views button,#btnSyncInfo,#shade header button,#btnShareTrip,.primary-link,.leaflet-control button,#btnFirebaseLogout,#stops button';
+  document.addEventListener('click',e=>{
+    if(!locked)return;
+    const item=e.target.closest('button,input,select,textarea,.checklist-item-left,[onclick]');
+    if(!item||item.matches(canBrowse+',.vjw-card')||item.closest('.leaflet-control'))return;
+    if(navigator.onLine&&item.closest('.firebase-vertical-panel'))return;
+    e.preventDefault();e.stopImmediatePropagation();showToast('離線中，僅供瀏覽','🟠');
+  },true);
+  document.addEventListener('submit',e=>{if(locked){e.preventDefault();e.stopImmediatePropagation()}},true);
+  document.addEventListener('beforeinput',e=>{if(locked&&!(navigator.onLine&&e.target.closest('.firebase-vertical-panel')))e.preventDefault()},true);
+  window.tripReadOnly=()=>locked;
+  paintNetwork();
+  if(!navigator.onLine)offline();
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+      $('offlineReady').textContent='離線介面已就緒';
+    }).catch(()=>{$('offlineReady').textContent='離線介面尚未就緒，請連網重新整理。'});
+  }
   function message(text) {
     const el = $("tripCloudMessage");
     if (el) el.textContent = text;
@@ -4657,6 +4756,7 @@ window.tripCloud = (() => {
     if (data.revision >= revision) {
       revision = data.revision;
       applyPayload(data.payload, currentCode);
+      if(!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites)rememberConfirmed(data.payload);
     }
   }
 
@@ -4808,7 +4908,10 @@ window.tripCloud = (() => {
       message("已讀取雲端資料。修改後將自動儲存。");
 
       unsubscribers.push(
-        ref.onSnapshot(snapshot => {
+        ref.onSnapshot({includeMetadataChanges:true},snapshot => {
+          if(token===generation&&snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites&&!locked&&!saving&&!pendingPayload){
+            offline();
+          }
           if (
             token !== generation ||
             snapshot.metadata.hasPendingWrites ||
@@ -4818,7 +4921,9 @@ window.tripCloud = (() => {
           ) return;
 
           try {
+            const wasOffline=locked;
             acceptSnapshot(snapshot);
+            if(wasOffline&&!locked){badge('雲端已連線：'+code);message('已重新同步最新行程。')}
           } catch (error) {
             disconnect();
             report(error);
@@ -4826,6 +4931,10 @@ window.tripCloud = (() => {
         }, error => {
           if (token !== generation) return;
           disconnect();
+          if(error.code==='permission-denied'){
+            try{localStorage.removeItem(cacheKey(user.uid))}catch{}
+            location.reload();return;
+          }
           report(error);
         })
       );
@@ -4835,6 +4944,14 @@ window.tripCloud = (() => {
       }
 
     } catch (error) {
+      if(error.code==='permission-denied'&&travelAuth?.currentUser&&resumeCode===$("inputTripCode").value.trim()){
+        try{localStorage.removeItem(cacheKey(travelAuth.currentUser.uid))}catch{}
+        if(lastSync){location.reload();return}
+      }
+      if(automatic&&navigator.onLine&&error.code==='unavailable'){
+        const retry=generation;
+        setTimeout(()=>{if(generation===retry&&!connected)reconnect()},15000);
+      }
       report(error);
     }
   }
@@ -4925,6 +5042,7 @@ window.tripCloud = (() => {
   }
 
   function save() {
+    if(locked||!navigator.onLine)return;
     try {
       const user = getUser();
       const code = currentCode || getCode();
@@ -4986,6 +5104,7 @@ window.tripCloud = (() => {
 
         if (token !== generation) return;
         revision = expectedRevision + 1;
+        rememberConfirmed(payload);
       }
 
       if (token === generation) {
@@ -5061,6 +5180,7 @@ window.tripCloud = (() => {
       const nextUid = user ? user.uid : null;
 
       if (previousUid && previousUid !== nextUid) {
+        try{localStorage.removeItem(cacheKey(previousUid))}catch{}
         disconnect();
         location.reload();
         return;
@@ -5068,7 +5188,7 @@ window.tripCloud = (() => {
 
       previousUid = nextUid;
 
-      if (!user) return;
+      if (!user) {if(!navigator.onLine)offline();return}
 
       // 記錄目前操作版本，避免等待期間干擾手動連線。
       const restoreGeneration = generation;
@@ -5109,7 +5229,10 @@ window.tripCloud = (() => {
         return;
       }
 
+      resumeCode=savedCode;
       $("inputTripCode").value = savedCode;
+      if(!navigator.onLine){offline();return}
+      if(restoreConfirmed(user.uid,savedCode)){locked=true;paintNetwork()}
       message("正在自動連線上次使用的行程：" + savedCode);
       badge("正在自動連線……");
 
