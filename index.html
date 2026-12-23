@@ -1511,7 +1511,32 @@ body,.app-viewport{background:radial-gradient(white 1.2px,transparent 1.5px) 0 0
 #tab-directory>.box-card:first-child .box-card-header{margin:0;border:0;padding:0}
 #tray .firebase-vertical-panel{padding:10px}
 #tray #btnShareTrip{display:flex;align-items:center;justify-content:center;margin:8px 0}
-</style><style>.geoBox small,#geoMsg{display:block;margin:7px 0;color:#645277;font-size:13px}.geoBox button{white-space:normal;max-width:100%;overflow-wrap:anywhere}#geoMsg button{display:block;text-align:left;margin-top:6px}#coords{display:block;width:100%}#atlas{padding-bottom:270px}#lookup{padding-right:42px}</style></head>
+</style><style>.geoBox small,#geoMsg{display:block;margin:7px 0;color:#645277;font-size:13px}.geoBox button{white-space:normal;max-width:100%;overflow-wrap:anywhere}#geoMsg button{display:block;text-align:left;margin-top:6px}#coords{display:block;width:100%}#atlas{padding-bottom:270px}#lookup{padding-right:42px}</style><style>
+#spotModal .modal-window{max-height:90dvh;overflow:hidden}
+#spotModal .modal-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;gap:12px}
+#spotModal .modal-body>*,#spotModal .modal-header,#spotModal .modal-footer{flex-shrink:0}
+#spotModal .modal-footer{flex-wrap:wrap}
+#spotModal .modal-body,#spotModal .form-group,#spotModal .timeGrid,#spotModal .timeGrid>*{box-sizing:border-box;min-width:0;max-width:100%}
+#spotModal .timeGrid{width:100%;gap:9px!important}
+#spotModal input[type=time]{display:block;box-sizing:border-box;min-width:0!important;max-width:100%!important;width:100%!important;inline-size:100%;min-inline-size:0;padding:0 6px;line-height:normal;height:44px;font-size:16px;appearance:none;-webkit-appearance:none}
+#spotModal input[type=time]::-webkit-date-and-time-value{margin:0;text-align:left;min-width:0}
+#spotModal input[type=time]::-webkit-datetime-edit{min-width:0;padding:0}
+#spotModal input[type=time]::-webkit-calendar-picker-indicator{margin:0;padding:0;width:14px}
+#spotModal .geoBox{margin:-5px 0 14px}
+#spotModal .geoBox summary{font-size:13px;cursor:pointer;color:#733fac;padding:6px 0}
+#spotModal .geoBox details[open]{background:#faf6ff;border-radius:12px;padding:8px}
+#spotModal input,#spotModal textarea{max-width:100%;box-sizing:border-box}
+#spotsTimelineList .spot-card{position:relative;min-height:130px;padding:14px 16px 18px}
+#spotsTimelineList .spot-header{margin-bottom:6px}
+#spotsTimelineList .spot-title,#spotsTimelineList .spotActivity,#spotsTimelineList .spot-memo{margin:0 50px 0 3px;overflow-wrap:anywhere;line-height:1.4}
+#spotsTimelineList .spot-title{font-size:20px;font-weight:800;color:#d92885}
+#spotsTimelineList .spotActivity{font-size:17px;font-weight:700;padding-top:5px;margin-top:3px;border-top:1px solid #e7dcea}
+#spotsTimelineList .spot-memo{font-size:14px;margin-top:5px}
+#spotsTimelineList .more{width:42px;height:42px;background:#f2e9ff;color:#8643c3}
+#spotsTimelineList .spot-actions-row{position:absolute;right:16px;top:66px;padding:0;margin:0;border:none}
+#spotsTimelineList .spot-actions-row .primary-link{width:42px;height:42px;display:grid;place-items:center;background:#f2e9ff;color:#853bcc;border:0;border-radius:50%;padding:0}
+#spotsTimelineList .primary-link svg{width:23px;height:23px}
+</style></head>
 <body>
 
 <div class="app-viewport">
@@ -2039,26 +2064,32 @@ body,.app-viewport{background:radial-gradient(white 1.2px,transparent 1.5px) 0 0
       </div>
 
       <div class="form-group">
-        <label class="form-label">景點或活動名稱 *</label>
-        <input type="text" id="spotNameInput" class="form-input" placeholder="例如: 淺草寺雷門 / 晴空塔展望台">
+        <label class="form-label">地點名稱 *</label>
+        <input type="text" id="spotNameInput" class="form-input" placeholder="例如：成田機場">
       </div>
 
       <div class="form-group">
         <label class="form-label">地理位置 / Google Maps 導航關鍵字</label>
-        <input type="text" id="spotLocationInput" class="form-input" placeholder="輸入地點名稱，可一鍵導航">
+        <input type="text" id="spotLocationInput" class="form-input" placeholder="貼上地址、Google Maps 網址或座標">
       </div>
 
+      <div class="geoBox">
+<button type="button" class="btn-action-sm" onclick="googleSearch()"><i data-lucide="map-pin"></i> 用 Google Maps 搜尋</button>
+<small>選好地點後，將網址或座標貼回上方。短網址可開啟地圖，無法自動取得座標。</small>
+<div id="geoMsg" role="status"></div>
+<details id="altGeo"><summary>座標與其他搜尋方式</summary>
+<button type="button" class="btn-action-sm" onclick="searchDraft(false)">Photon 搜尋</button>
+<button type="button" class="btn-action-sm" onclick="searchDraft(true)">日本地址搜尋</button>
+<small>選用時會將地址送至 Photon 或日本國土地理院。</small>
+<label class="form-label">地圖座標（緯度, 經度）<input class="form-input" id="coords" placeholder="25.0797, 121.2342"></label>
+</details></div>
+<div class="form-group"><label for="activity" class="form-label">活動內容（選填）</label>
+<input id="activity" class="form-input" placeholder="例如：N'EX 特快列車往東京站"></div>
       <div class="form-group">
         <label class="form-label">行程備忘事項與提醒</label>
         <textarea id="spotMemoInput" class="form-textarea" rows="2" placeholder="注意事項、搭車月台、預約代碼..."></textarea>
       </div>
 
-<div class="geoBox">
-<button type="button" class="btn-action-sm" onclick="searchDraft(false)">搜尋地址</button>
-<button type="button" class="btn-action-sm" onclick="searchDraft(true)">日本地址搜尋</button>
-<small>點選後將地址送至 Photon 或日本國土地理院。短網址請改貼完整地址或座標。</small>
-<div id="geoMsg" role="status"></div>
-<label class="form-label">地圖座標（選填，緯度, 經度）<input class="form-input" id="coords" placeholder="25.0797, 121.2342"></label></div>
 <div id="stay" hidden><label class="form-label">飯店照片網址（HTTPS）<input class="form-input" id="photo" type="url"></label>
 <label class="form-label">入住時間<input class="form-input" id="arrival" type="time"></label>
 <label class="form-label">退房日期<input class="form-input" id="departure" type="date"></label>
@@ -2416,7 +2447,7 @@ let spots = [
     dayNumber: 1,
     time: "14:30",
     category: "交通",
-    name: "成田機場 N'EX 特快列車往東京站",
+    name: "成田機場", activity: "N'EX 特快列車往東京站",
     location: "成田機場第一航廈 JR 車站",
     memo: "領取 JR Tokyo Wide Pass 實體周遊券，持第4車廂指定席車票登車。",
     hasVoucher: true,
@@ -2990,7 +3021,7 @@ function addNewDay() {
 
 const el=id=>document.getElementById(id);
 const phone=()=>/iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent);
-const extraFields=['coords','photo','arrival','departure','leave'];
+const extraFields=['activity','coords','photo','arrival','departure','leave'];
 function stayFields(){el('stay').hidden=el('spotCatSelect').value!=='住宿'}
 el('spotCatSelect').onchange=stayFields;
 const hotels=document.createElement('div'), choices=document.createElement('div');
@@ -3176,11 +3207,18 @@ async function lookupAddress(q,japan=false){
 const geoMsg=el('geoMsg'),coordField=el('coords');
 let searchId=0;
 function draftPlace(){return {name:el('spotNameInput').value,location:el('spotLocationInput').value}}
+function googleSearch(){
+  const draft=draftPlace(),value=draft.location.trim(),q=value||draft.name.trim();
+  if(!q)return el('spotNameInput').focus();
+  const link=mapsLink(value)||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+  window.open(link,'_blank','noopener,noreferrer');
+}
 function resetSearch(){
   searchId++;geoMsg.replaceChildren();
   const p=directPoint(draftPlace());
   coordField.value=p?p.join(', '):'';
   if(p)geoMsg.textContent='已辨識座標，可直接儲存。';
+  else if(mapsLink(el('spotLocationInput').value.trim()))geoMsg.textContent='此連結未包含可辨識的座標。如需顯示圖釘，請在下方補上座標。';
 }
 el('spotLocationInput').oninput=resetSearch;
 el('spotNameInput').oninput=()=>{if(!el('spotLocationInput').value.trim())resetSearch()};
@@ -3308,8 +3346,14 @@ function renderTimelineSpots() {
     // Title & memo
     const title = document.createElement('h3');
     title.className = 'spot-title';
-    title.textContent = s.name;
+    title.textContent = '📍'+s.name;
     card.appendChild(title);
+    if(s.activity){
+      const activity=document.createElement('div');
+      activity.className='spotActivity';
+      activity.textContent=s.activity;
+      card.appendChild(activity);
+    }
 
     if (s.memo) {
       const memo = document.createElement('div');
@@ -3323,10 +3367,10 @@ function renderTimelineSpots() {
     const actions = document.createElement('div');
     actions.className = 'spot-actions-row';
 
-    const targetLoc = s.location || s.name;
+    const targetLoc = s.location || s.coords || s.name;
     actions.innerHTML = `
-      <button class="btn-action-sm primary-link" type="button">
-        <i data-lucide="navigation"></i> Google Maps 導航
+      <button class="btn-action-sm primary-link" type="button" aria-label="Google Maps 導航" title="Google Maps 導航">
+        <i data-lucide="map-pin"></i>
       </button>
 
     `;
@@ -3386,8 +3430,9 @@ function openSpotModal(spotId) {
 
   }
   for(const id of extraFields) el(id).value=original[id]||''; stayFields();
-  searchId++;geoMsg.replaceChildren();
+  searchId++;geoMsg.replaceChildren();el('altGeo').open=false;
   openModal('spotModal');
+  el('spotModal').querySelector('.modal-body').scrollTop=0;
   initLucideIcons();
 }
 
@@ -3399,7 +3444,7 @@ function closeSpotModal() {
 function saveSpotItem() {
   const name = document.getElementById('spotNameInput').value.trim();
   if (!name) {
-    showToast("請輸入景點或活動名稱", "⚠️");
+    showToast("請輸入地點名稱", "⚠️");
     return;
   }
 
@@ -4431,8 +4476,8 @@ stayFields=function(){
  oldStay();const hotel=!el('stay').hidden;
  timeGrid.classList.toggle("hotelTime",hotel);el("pickIcon").className="mascot "+el("spotCatSelect").value;leaveBox.hidden=!hotel;
  el('spotTimeInput').previousElementSibling.textContent=hotel?'入住時間':'時間';
- el('spotNameInput').previousElementSibling.textContent=hotel?'飯店名稱':'景點或活動名稱 *';
- el('spotLocationInput').previousElementSibling.textContent='地址、地點名稱或 Google Maps 網址';
+ el('spotNameInput').previousElementSibling.textContent=hotel?'飯店名稱':'地點名稱 *';
+ el('spotLocationInput').previousElementSibling.textContent='地址或 Google Maps 網址（選填）';
  if(hotel&&el('arrival').value)el('spotTimeInput').value=el('arrival').value;
 };
 el('spotCatSelect').onchange=stayFields;
