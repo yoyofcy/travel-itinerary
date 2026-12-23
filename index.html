@@ -1511,7 +1511,7 @@ body,.app-viewport{background:radial-gradient(white 1.2px,transparent 1.5px) 0 0
 #tab-directory>.box-card:first-child .box-card-header{margin:0;border:0;padding:0}
 #tray .firebase-vertical-panel{padding:10px}
 #tray #btnShareTrip{display:flex;align-items:center;justify-content:center;margin:8px 0}
-</style><style>.geoBox small,#geoMsg{display:block;margin:7px 0;color:#645277;font-size:13px}.geoBox button{white-space:normal;max-width:100%;overflow-wrap:anywhere}#geoMsg button{display:block;text-align:left;margin-top:6px}#coords{display:block;width:100%}#atlas{padding-bottom:270px}#lookup{padding-right:42px}</style><style>
+#coords{width:100%;font-variant-numeric:tabular-nums}#atlas{padding-bottom:270px}#lookup{padding-right:42px}
 #spotModal .modal-window{max-height:90dvh;overflow:hidden}
 #spotModal .modal-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;gap:12px}
 #spotModal .modal-body>*,#spotModal .modal-header,#spotModal .modal-footer{flex-shrink:0}
@@ -1522,9 +1522,7 @@ body,.app-viewport{background:radial-gradient(white 1.2px,transparent 1.5px) 0 0
 #spotModal input[type=time]::-webkit-date-and-time-value{margin:0;text-align:left;min-width:0}
 #spotModal input[type=time]::-webkit-datetime-edit{min-width:0;padding:0}
 #spotModal input[type=time]::-webkit-calendar-picker-indicator{margin:0;padding:0;width:14px}
-#spotModal .geoBox{margin:-5px 0 14px}
-#spotModal .geoBox summary{font-size:13px;cursor:pointer;color:#733fac;padding:6px 0}
-#spotModal .geoBox details[open]{background:#faf6ff;border-radius:12px;padding:8px}
+
 #spotModal input,#spotModal textarea{max-width:100%;box-sizing:border-box}
 #spotsTimelineList .spot-card{position:relative;min-height:130px;padding:14px 16px 18px}
 #spotsTimelineList .spot-header{margin-bottom:6px}
@@ -2069,20 +2067,9 @@ body,.app-viewport{background:radial-gradient(white 1.2px,transparent 1.5px) 0 0
       </div>
 
       <div class="form-group">
-        <label class="form-label">地理位置 / Google Maps 導航關鍵字</label>
-        <input type="text" id="spotLocationInput" class="form-input" placeholder="貼上地址、Google Maps 網址或座標">
+        <label for="coords" class="form-label">地圖座標（選填）</label>
+        <input id="coords" type="text" class="form-input" placeholder="例如：42.7752, 141.6923" autocomplete="off" spellcheck="false">
       </div>
-
-      <div class="geoBox">
-<button type="button" class="btn-action-sm" onclick="googleSearch()"><i data-lucide="map-pin"></i> 用 Google Maps 搜尋</button>
-<small>選好地點後，將網址或座標貼回上方。短網址可開啟地圖，無法自動取得座標。</small>
-<div id="geoMsg" role="status"></div>
-<details id="altGeo"><summary>座標與其他搜尋方式</summary>
-<button type="button" class="btn-action-sm" onclick="searchDraft(false)">Photon 搜尋</button>
-<button type="button" class="btn-action-sm" onclick="searchDraft(true)">日本地址搜尋</button>
-<small>選用時會將地址送至 Photon 或日本國土地理院。</small>
-<label class="form-label">地圖座標（緯度, 經度）<input class="form-input" id="coords" placeholder="25.0797, 121.2342"></label>
-</details></div>
 <div class="form-group"><label for="activity" class="form-label">活動內容（選填）</label>
 <input id="activity" class="form-input" placeholder="例如：N'EX 特快列車往東京站"></div>
       <div class="form-group">
@@ -2098,7 +2085,7 @@ body,.app-viewport{background:radial-gradient(white 1.2px,transparent 1.5px) 0 0
     </div>
     <div class="modal-footer">
       <button class="btn-outline" onclick="closeSpotModal()">取消</button>
-      <button class="btn-solid-primary" id="saveSpotButton" onclick="saveSpotItem()"><i data-lucide="check"></i> 儲存行程景點</button>
+      <button class="btn-solid-primary" id="saveSpotButton" onclick="saveSpotItem()"><i data-lucide="check"></i> 儲存行程</button>
     </div>
   </div>
 </div>
@@ -3140,8 +3127,7 @@ function interactive(card,s,items,index){
   card.onmousedown=e=>{if(!e.sourceCapabilities?.firesTouchEvents)start(e)};
   return row;
 }
-let mapMode=false,atlasMap,revision=0;
-const located=new Map();
+let mapMode=false,atlasMap;
 function pair(raw){
   const parts=String(raw||'').trim().split(/[,，]/);
   if(parts.length!==2||parts.some(x=>!x.trim()))return null;
@@ -3154,90 +3140,11 @@ function viewMode(on){
   el('views').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(on===(i===0))));
   renderTimelineSpots();
 }
-function queryOf(s){
-  const input=(s.location||'').trim();
-  if(!/^https?:/i.test(input))return input||(s.name||'').trim();
-  try{
-    const u=new URL(input);
-    if(mapsLink(input)){
-      for(const key of ['destination','query','q','daddr']){
-        const value=u.searchParams.get(key);
-        if(value&&!/^https?:/i.test(value))return value.trim();
-      }
-      const label=u.pathname.match(/\/place\/([^/]+)/);
-      if(label)return decodeURIComponent(label[1].replace(/\+/g,' '));
-    }
-  }catch{}
-  return (s.name||'').trim();
-}
-function directPoint(s){
-  const raw=s.location||'';
-  let url=raw;
-  try{url=decodeURIComponent(raw)}catch{}
-  const pin=url.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/);
-  const q=queryOf(s);
-  const ll=pair(raw)||pair(q)||(pin&&pair(pin[1]+','+pin[2]));
-  if(ll)return ll;
-  const hint=/桃園|大園|Taoyuan/i.test(q)?'桃園':/千歳|千歲|Chitose/i.test(q)?'千':'—';
-  for(const label of [q,(s.name||'').includes(hint)?s.name:'']){
-    const key=label.replace(/\s/g,'');
-    if(/^(?:台灣|臺灣|台北|臺北)?桃園(?:國際|国际)?(?:機場|机场|空港)$|^(TPE|TaiwanTaoyuanInternationalAirport)$/i.test(key))return [25.0797,121.2342];
-    if(/^(北海道)?新千[歳歲岁](機場|机场|空港)$|^(CTS|NewChitoseAirport)$/i.test(key))return [42.7752,141.6923];
-  }
-  return null;
-}
 function positionOf(s){
-  return pair(s.coords)||directPoint(s)||located.get(queryOf(s));
-}
-async function lookupAddress(q,japan=false){
-  const control=new AbortController(),timer=setTimeout(()=>control.abort(),7000);
-  try{
-    const path=japan?'https://msearch.gsi.go.jp/address-search/AddressSearch?q=':'https://photon.komoot.io/api/?limit=4&q=';
-    const res=await fetch(path+encodeURIComponent(q),{signal:control.signal,referrerPolicy:'no-referrer'});
-    if(!res.ok)throw Error('搜尋服務暫時無法使用');
-    const data=await res.json(),rows=japan?data:data.features;
-    return rows.slice(0,5).flatMap(r=>{
-      const xy=r.geometry?.coordinates,p=r.properties||{};
-      const point=xy&&pair([xy[1],xy[0]].join(','));
-      const name=p.title||[p.name,p.street,p.housenumber,p.city,p.country].filter(Boolean).join(' ');
-      return point?[{point,name:name||point.join(', ')}]:[];
-    });
-  }finally{clearTimeout(timer)}
-}
-const geoMsg=el('geoMsg'),coordField=el('coords');
-let searchId=0;
-function draftPlace(){return {name:el('spotNameInput').value,location:el('spotLocationInput').value}}
-function googleSearch(){
-  const draft=draftPlace(),value=draft.location.trim(),q=value||draft.name.trim();
-  if(!q)return el('spotNameInput').focus();
-  const link=mapsLink(value)||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
-  window.open(link,'_blank','noopener,noreferrer');
-}
-function resetSearch(){
-  searchId++;geoMsg.replaceChildren();
-  const p=directPoint(draftPlace());
-  coordField.value=p?p.join(', '):'';
-  if(p)geoMsg.textContent='已辨識座標，可直接儲存。';
-  else if(mapsLink(el('spotLocationInput').value.trim()))geoMsg.textContent='此連結未包含可辨識的座標。如需顯示圖釘，請在下方補上座標。';
-}
-el('spotLocationInput').oninput=resetSearch;
-el('spotNameInput').oninput=()=>{if(!el('spotLocationInput').value.trim())resetSearch()};
-coordField.oninput=()=>{searchId++;geoMsg.replaceChildren()};
-async function searchDraft(japan){
-  const id=++searchId,s=draftPlace(),q=queryOf(s);
-  if(!q){geoMsg.textContent='請先輸入地址或地點。';return}
-  geoMsg.textContent='搜尋中…';
-  try{
-    const results=await lookupAddress(q,japan);
-    if(id!==searchId)return;
-    geoMsg.textContent=results.length?'請選擇正確位置':'查無結果。可改用當地語言地址或貼上經緯度。';
-    for(const r of results)geoMsg.append(makeButton(r.name,()=>{
-      coordField.value=r.point.join(', ');geoMsg.textContent='已選擇 '+r.name+'，請儲存行程。';
-    }));
-  }catch{if(id===searchId)geoMsg.textContent='搜尋連線失敗，請重試或貼上經緯度。'}
+  return pair(s.coords);
 }
 function drawMap(items){
-  let generation=++revision;
+
   if(atlasMap){atlasMap.remove();atlasMap=null}
   const strip=el('stops'),lookup=el('lookup');strip.replaceChildren();lookup.replaceChildren();
   if(!window.L){el('tiles').textContent='地圖載入失敗，請檢查網路後重新整理。';return}
@@ -3249,7 +3156,7 @@ function drawMap(items){
   items.forEach((s,i)=>{
     const p=points[i],prev=points[i-1];
     if(i){
-      const label=document.createElement('span');label.textContent='待定位';
+      const label=document.createElement('span');label.textContent='—';
       if(p&&prev){
         const m=map.distance(prev,p);label.textContent=m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
         L.polyline([prev,p],{color:'#b43b22',weight:3}).addTo(map).bindTooltip(label.textContent,{permanent:true,direction:'center'});
@@ -3261,35 +3168,11 @@ function drawMap(items){
       const name=document.createElement('span');name.textContent=s.name;
       marker=L.marker(p,{icon:L.divIcon({className:'pin',html:String(i+1),iconSize:[30,30]})}).addTo(map).bindTooltip(name,{permanent:true,direction:'top',offset:[0,-14]});
     }
-    const b=makeButton(s.name+(p?'':' · 待補位置'),()=>p?map.setView(p,16):openSpotModal(s.id),'');
+    const b=makeButton(s.name+(p?'':' · 補座標'),()=>p?map.setView(p,16):openSpotModal(s.id),'');
     const n=document.createElement('b');n.textContent=i+1;b.prepend(n);strip.append(b);
   });
   if(!items.length)lookup.textContent='當天尚無行程';
-  else if(valid.length<items.length){
-    const find=makeButton('查找地點',async()=>{
-      find.disabled=true;let missing=0,failed=0;
-      for(const s of items){
-        if(generation!==revision||!mapMode||!el('tab-itinerary').classList.contains('active'))return;
-        if(positionOf(s))continue;
-        find.textContent='定位中…';
-        const q=queryOf(s);
-        if(!q)continue;
-        try{
-          const results=await lookupAddress(q);
-          if(generation!==revision||!mapMode)return;
-          if(results.length)located.set(q,results[0].point);
-          else missing++;
-        }catch{failed++}
-        drawMap(items);
-        generation=revision;
-        const nextFind=el('lookup').querySelector('button');
-        if(nextFind){nextFind.disabled=true;nextFind.textContent='定位中…'}
-        await new Promise(done=>setTimeout(done,1050));
-      }
-      if(generation===revision&&mapMode){drawMap(items);if(missing||failed)lookup.prepend('查無結果 '+missing+' 筆，連線失敗 '+failed+' 筆。點選待補位置可改用日本地址搜尋或貼上座標。')}
-    });
-    lookup.append(find,' 使用 Photon 搜尋當日缺少座標的地點關鍵字。結果僅供參考，可編輯行程填入正確座標。');
-  }
+
 }
 function rememberReturn(){
   try{history.replaceState({...history.state,travelReturn:{day:activeDay,y:scrollY,code:tripInfo.tripCode}},'')}catch{}
@@ -3367,7 +3250,7 @@ function renderTimelineSpots() {
     const actions = document.createElement('div');
     actions.className = 'spot-actions-row';
 
-    const targetLoc = s.location || s.coords || s.name;
+    const targetLoc = positionOf(s)?.join(',') || s.name;
     actions.innerHTML = `
       <button class="btn-action-sm primary-link" type="button" aria-label="Google Maps 導航" title="Google Maps 導航">
         <i data-lucide="map-pin"></i>
@@ -3375,7 +3258,7 @@ function renderTimelineSpots() {
 
     `;
     actions.querySelector('.primary-link').onclick = () => {
-      const url = mapsLink(targetLoc) ||
+      const url =
         'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(targetLoc);
       if(phone()){rememberReturn(); location.assign(url)} else window.open(url, '_blank', 'noopener,noreferrer');
     };
@@ -3413,7 +3296,7 @@ function openSpotModal(spotId) {
       document.getElementById('spotTimeInput').value = spot.time || "10:00";
       document.getElementById('spotCatSelect').value = spot.category || "景點";
       document.getElementById('spotNameInput').value = spot.name || "";
-      document.getElementById('spotLocationInput').value = spot.location || "";
+
       document.getElementById('spotMemoInput').value = spot.memo || "";
 
     }
@@ -3425,12 +3308,12 @@ function openSpotModal(spotId) {
     document.getElementById('spotTimeInput').value = "10:00";
     document.getElementById('spotCatSelect').value = "景點";
     document.getElementById('spotNameInput').value = "";
-    document.getElementById('spotLocationInput').value = "";
+
     document.getElementById('spotMemoInput').value = "";
 
   }
   for(const id of extraFields) el(id).value=original[id]||''; stayFields();
-  searchId++;geoMsg.replaceChildren();el('altGeo').open=false;
+
   openModal('spotModal');
   el('spotModal').querySelector('.modal-body').scrollTop=0;
   initLucideIcons();
@@ -3452,7 +3335,7 @@ function saveSpotItem() {
   const dayNum = parseInt(document.getElementById('spotDaySelect').value, 10);
   const time = document.getElementById('spotTimeInput').value || "10:00";
   const cat = document.getElementById('spotCatSelect').value;
-  const location = document.getElementById('spotLocationInput').value.trim();
+
   const memo = document.getElementById('spotMemoInput').value.trim();
   if(el('coords').value.trim()&&!pair(el('coords').value)) return showToast('請確認緯度與經度','⚠️');
 
@@ -3461,9 +3344,9 @@ function saveSpotItem() {
 
   const updated = {
     ...existing, id: editId || "spot-" + Date.now(), dayNumber: dayNum,
-    time, category:cat,name,location,memo,...Object.fromEntries(extraFields.map(id=>[id,el(id).value.trim()]))
+    time, category:cat,name,memo,...Object.fromEntries(extraFields.map(id=>[id,el(id).value.trim()]))
   };
-  if(!updated.coords)updated.coords=positionOf(updated)?.join(', ')||'';
+
   if(existing && existing.dayNumber!==dayNum) delete updated.rank;
   const next = existing ? spots.map(s => s === existing ? updated : s) : [...spots, updated];
 
@@ -4477,7 +4360,7 @@ stayFields=function(){
  timeGrid.classList.toggle("hotelTime",hotel);el("pickIcon").className="mascot "+el("spotCatSelect").value;leaveBox.hidden=!hotel;
  el('spotTimeInput').previousElementSibling.textContent=hotel?'入住時間':'時間';
  el('spotNameInput').previousElementSibling.textContent=hotel?'飯店名稱':'地點名稱 *';
- el('spotLocationInput').previousElementSibling.textContent='地址或 Google Maps 網址（選填）';
+
  if(hotel&&el('arrival').value)el('spotTimeInput').value=el('arrival').value;
 };
 el('spotCatSelect').onchange=stayFields;
