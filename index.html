@@ -1429,7 +1429,11 @@ body:has(#shade:not([hidden])){overflow:hidden}
 .hotel strong{display:block;font-size:16px;margin-bottom:6px}
 #tray .more,.more{border-radius:50%;background:#87613518;width:36px;height:36px;font-size:21px;flex:none;margin-left:6px}
 .spot-header>:first-child,.hotel div{margin-right:auto}
-.swipeRow{position:relative;margin-bottom:16px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.swipeRow{position:relative;margin-bottom:16px}
+.spot-card :is(.spot-time-pill,.spot-title span,.spotActivity,.spot-memo){
+  -webkit-user-select:text;user-select:text;-webkit-touch-callout:default;cursor:text
+}
+.spot-card :is(.mascot,button,svg),.moving .spot-card *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .clip{overflow:hidden;border-radius:var(--rounded-lg)}
 .clip .spot-card{margin:0;overflow-wrap:anywhere}
 .removeStop{position:absolute;right:0;top:0;bottom:0;background:#cc3945;color:white;width:80px;border:0;border-radius:18px;font-weight:bold}
@@ -3120,6 +3124,15 @@ function makeButton(label,fn,cls='btn-action-sm'){
 function more(s,hotel=false){
   const b=makeButton('⋯',()=>{
     choices.replaceChildren(makeButton(hotel?'編輯飯店':'編輯行程',()=>{hideGuide();openSpotModal(s.id)}));
+    if(!hotel) choices.append(makeButton('複製行程',async()=>{
+      const text=[s.time,s.name,s.activity,s.memo].filter(Boolean).join('\n');
+      try{
+        await navigator.clipboard.writeText(text);
+        hideGuide();showToast('已複製行程');
+      }catch{
+        hideGuide();showToast('請長按文字選取並複製','⚠️');
+      }
+    }));
     if(!hotel) choices.append(makeButton('刪除',()=>{hideGuide();deleteSpot(s.id)}));
     guide(3);
   },'more');
@@ -3160,16 +3173,19 @@ function interactive(card,s,items,index){
   const remove=makeButton('刪除',()=>deleteSpot(s.id),'removeStop');remove.inert=true;
   row.append(card.querySelector('.spot-dot'),clip);clip.append(remove,card);
   card.querySelector('.spot-header').append(more(s));
-  card.oncontextmenu=e=>e.preventDefault();
+  const selectable='.spot-time-pill,.spot-title span,.spotActivity,.spot-memo';
+  card.oncontextmenu=e=>{if(!e.target.closest(selectable))e.preventDefault()};
   function start(e){
     if(window.tripReadOnly?.())return;
     if(e.target.closest('button,a,input')||e.touches?.length>1||e.button>0)return;
     const touch=!!e.touches,point=event=>touch?event.touches[0]:event;
+    const onText=e.target.closest(selectable);
+    if(onText&&(!touch||!window.getSelection()?.isCollapsed))return;
     const {clientX:x,clientY:y}=point(e),base=exposed===card?-88:0;
     const events=touch?['touchmove','touchend','touchcancel']:['mousemove','mouseup','blur'];
     let mode='',dx=0,target=index;
     const rows=[...row.parentNode.querySelectorAll('.swipeRow')];
-    const timer=setTimeout(()=>{if(!mode&&row.isConnected){collapse();mode='drag';row.classList.add('moving')}},500);
+    const timer=onText?setTimeout(()=>finish(false),350):setTimeout(()=>{if(!mode&&row.isConnected){collapse();mode='drag';row.classList.add('moving')}},500);
     function move(ev){
       if(!row.isConnected||ev.touches?.length>1)return finish(false);
       const p=point(ev);dx=p.clientX-x;const dy=p.clientY-y;
