@@ -1550,6 +1550,27 @@ body,.app-viewport{background:radial-gradient(white 1.2px,transparent 1.5px) 0 0
 }
 .readOnlyTrip :is(#fabExpense,#fabSpot,.removeStop,.add-item-form,.tripLine button,.more){display:none!important}
 .readOnlyTrip .checklist-item-left{cursor:default}
+</style><style>
+.dayHeading,#spotsTimelineList .placeRow,#spotsTimelineList .spot-title{display:flex;align-items:center;gap:7px}
+.dayHeading h2{margin:0;font-size:20px}
+.dayHeading a{color:#7636bd;text-decoration:underline;text-underline-offset:4px}
+#dayEdit{border:none;cursor:pointer;background:#f2e9ff;color:#803dc5;border-radius:50%;height:36px;width:36px;display:grid;place-items:center}
+#dayEdit svg{width:16px;height:16px}
+.readOnlyTrip #dayEdit{display:none}
+#dayDialog{background:#fffafd;color:#483462;width:min(92vw,410px);padding:20px;border:2px solid #dec7fb;border-radius:22px}
+#dayDialog::backdrop{background:#36234c66}
+#dayDialog h3{margin:0 0 16px;color:#7539b0}
+#dayURL{margin:6px 0 16px;font-size:16px;width:100%}
+#dayDialog footer{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#dayClear{color:#ae3465;margin-right:auto;background:none;border:0;cursor:pointer}
+#spotsTimelineList .spot-header{align-items:center;justify-content:space-between;min-height:42px;margin-bottom:4px}
+#spotsTimelineList .spot-header .spot-time-pill{padding:0;line-height:1.2}
+#spotsTimelineList .spot-title{flex:1;min-width:0;margin:0}
+#spotsTimelineList .spot-title .mascot{flex:0 0 34px;height:34px}
+#spotsTimelineList .spot-title span{min-width:0;overflow-wrap:anywhere}
+#spotsTimelineList .spot-actions-row{position:static;flex:none}
+#spotsTimelineList .spotActivity,#spotsTimelineList .spot-memo{margin-right:0}
+#spotsTimelineList .spot-card{min-height:0}
 </style></head>
 <body>
 
@@ -1843,7 +1864,8 @@ body,.app-viewport{background:radial-gradient(white 1.2px,transparent 1.5px) 0 0
     <!-- Active Day Banner -->
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-sm);">
       <div>
-        <h2 style="font-family: var(--font-headline); font-size: 1.25rem; margin: 0;" id="currentDayTitle">Day 1</h2>
+        <div class="dayHeading"><h2 id="currentDayTitle">Day 1</h2>
+        <button id="dayEdit" type="button" aria-label="編輯每日連結" title="編輯每日連結"><i data-lucide="pencil"></i></button></div>
         <span style="font-size: 0.75rem; color: var(--secondary); font-weight: 600;" id="currentDayDateText">2027-01-15 (週五) · 冬季氣候 4°C~11°C</span>
       </div>
       <button class="btn-action-sm" onclick="addNewDay()"><i data-lucide="calendar-plus"></i> 加天數</button>
@@ -2357,6 +2379,13 @@ body,.app-viewport{background:radial-gradient(white 1.2px,transparent 1.5px) 0 0
   <span id="toastText">訊息提示</span>
 </div>
 
+<dialog id="dayDialog" aria-labelledby="dayPrompt">
+<form id="dayForm">
+<h3 id="dayPrompt"></h3>
+<label for="dayURL">Google Maps 清單或其他網址</label>
+<input id="dayURL" class="form-input" type="url" inputmode="url" placeholder="https://" autocomplete="off">
+<footer><button id="dayClear" type="button">移除連結</button><button class="btn-outline" type="button" onclick="el('dayDialog').close()">取消</button><button class="btn-solid-primary" type="submit">確認</button></footer>
+</form></dialog>
 <api-shim></api-shim>
 <div id="shade" hidden><section role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><strong id="sheetTitle"></strong><button aria-label="關閉" onclick="hideGuide()">×</button></header><div id="tray"></div></section></div>
 <script>
@@ -2944,6 +2973,7 @@ function applyNewDateRange(startStr, endStr) {
     newDays.push({
       dayNumber: i,
       date: dateFormatted,
+      listUrl: existing?.listUrl || "",
       title: existing ? existing.title : `Day ${i} · 行程安排`,
       weather: existing ? existing.weather : "晴 3°C~10°C"
     });
@@ -2987,12 +3017,52 @@ function renderDayTabs() {
     const titleEl = document.getElementById('currentDayTitle');
     const dateEl = document.getElementById('currentDayDateText');
     if (titleEl) {
-  titleEl.textContent = `Day ${curDayObj.dayNumber}`;
+      titleEl.textContent = `Day ${curDayObj.dayNumber}`;
+      const href=dayAddress(curDayObj.listUrl);
+      if(href){
+        const link=document.createElement('a');
+        link.href=href;link.textContent=titleEl.textContent;
+        link.rel='noopener noreferrer';
+        if(phone())link.onclick=rememberReturn;
+        else link.target='_blank';
+        titleEl.replaceChildren(link);
+      }
   }
     if (dateEl) dateEl.textContent = `${curDayObj.date} · 天氣狀況：${curDayObj.weather || "氣候舒適"}`;
   }
 }
 
+const el=id=>document.getElementById(id);
+function dayAddress(raw){
+  try{
+    const u=new URL(raw);
+    return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:'';
+  }catch{return ''}
+}
+const dayDialog=el('dayDialog'),dayURL=el('dayURL');
+let editingDay;
+el('dayEdit').onclick=()=>{
+  editingDay=days.find(d=>d.dayNumber===activeDay);
+  if(!editingDay||window.tripReadOnly?.())return;
+  el('dayPrompt').textContent='Day '+activeDay+' · 編輯連結';
+  dayURL.value=editingDay.listUrl||'';
+  dayURL.setCustomValidity('');
+  el('dayClear').hidden=!dayURL.value;
+  dayDialog.showModal();
+  dayURL.focus();
+};
+dayURL.oninput=()=>dayURL.setCustomValidity('');
+el('dayClear').onclick=()=>{dayURL.value='';dayURL.setCustomValidity('');dayURL.focus()};
+el('dayForm').onsubmit=e=>{
+  e.preventDefault();
+  if(window.tripReadOnly?.()||!days.includes(editingDay)||editingDay.dayNumber!==activeDay){
+    dayDialog.close();showToast('行程已更新，請重新開啟編輯','⚠️');return;
+  }
+  const raw=dayURL.value.trim(),href=dayAddress(raw);
+  if(raw&&!href){dayURL.setCustomValidity('請輸入完整的 HTTPS 或 HTTP 網址');dayURL.reportValidity();return}
+  if(href)editingDay.listUrl=href;else delete editingDay.listUrl;
+  dayDialog.close();renderDayTabs();persistState();
+};
 function selectDay(dayNum) {
   activeDay = dayNum;
   renderDayTabs();
@@ -3022,7 +3092,6 @@ function addNewDay() {
   showToast(`已新增 Day ${nextNum} 行程！`);
 }
 
-const el=id=>document.getElementById(id);
 const phone=()=>/iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent);
 const extraFields=['activity','coords','photo','arrival','departure','leave'];
 function stayFields(){el('stay').hidden=el('spotCatSelect').value!=='住宿'}
@@ -3239,15 +3308,25 @@ function renderTimelineSpots() {
     header.className = 'spot-header';
     header.innerHTML = `
       <span class="spot-time-pill"><i data-lucide="clock" style="width:12px;height:12px;"></i> ${escapeHtml(s.time)}</span>
-      <span class="badge-emerald ${escapeHtml(s.category)}"><i aria-hidden="true" class="mascot ${escapeHtml(s.category)}"></i>${escapeHtml(s.category==='景點'?'觀光':s.category)}</span>
     `;
     card.appendChild(header);
 
     // Title & memo
     const title = document.createElement('h3');
     title.className = 'spot-title';
-    title.textContent = '📍'+s.name;
-    card.appendChild(title);
+    const placeRow=document.createElement('div');
+    placeRow.className='placeRow';
+    const icon=document.createElement('i');
+    const category=s.category==='景點'?'觀光':s.category;
+    icon.className='mascot '+s.category;
+    icon.setAttribute('role','img');
+    icon.setAttribute('aria-label',category);
+    icon.title=category;
+    const name=document.createElement('span');
+    name.textContent=s.name;
+    title.append(icon,name);
+    placeRow.append(title);
+    card.append(placeRow);
     if(s.activity){
       const activity=document.createElement('div');
       activity.className='spotActivity';
@@ -3279,7 +3358,7 @@ function renderTimelineSpots() {
         'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(targetLoc);
       if(phone()){rememberReturn(); location.assign(url)} else window.open(url, '_blank', 'noopener,noreferrer');
     };
-    card.appendChild(actions);
+    placeRow.append(actions);
     list.appendChild(interactive(card,s,daySpots,index));
     if (daySpots[index + 1]) list.appendChild(transitRow(s, daySpots[index + 1]));
   });
@@ -4563,6 +4642,7 @@ window.tripCloud = (() => {
     }catch{return false}
   }
   function offline(){
+    dayDialog.close();
     locked=true;
     resumeCode=currentCode||resumeCode;
     document.querySelectorAll('.modal-overlay.open').forEach(m=>m.classList.remove('open'));
